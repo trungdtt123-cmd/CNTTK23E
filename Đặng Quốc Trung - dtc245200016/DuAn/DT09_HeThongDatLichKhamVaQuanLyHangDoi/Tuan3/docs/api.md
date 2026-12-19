@@ -1,5 +1,70 @@
 # Thiết kế RESTful API dự kiến
 
+## Hai API discovery bắt buộc đã triển khai
+
+`GET /doctors` và `GET /doctors/{id}/slots` yêu cầu JWT Role `Patient`; khách chưa đăng nhập nhận 401. Chúng tách khỏi `/api/doctors` quản trị. Danh sách hỗ trợ `keyword`, `departmentId`, `roomId`, `date`, `hasAvailability`, `page`, `pageSize`. Slot hỗ trợ `date` hoặc cặp `fromDate`/`toDate` tối đa 30 ngày, `roomId`, `includeUnavailable`, phân trang. Mặc định chỉ trả slot còn chỗ và chưa bắt đầu; ngày không có slot trả 200 với `items: []`. Bác sĩ không khả dụng trả 404; bộ lọc sai trả 400.
+
+Ví dụ **minh họa**, không phải dữ liệu thật:
+
+```http
+GET /doctors?keyword=An&date=2027-01-04&hasAvailability=true&page=1&pageSize=10
+GET /doctors/55555555-5555-5555-5555-555555555555/slots?date=2027-01-04
+```
+
+```json
+{
+  "items": [
+    {
+      "doctorId": "55555555-5555-5555-5555-555555555555",
+      "displayName": "Bác sĩ An",
+      "departmentId": "22222222-2222-2222-2222-222222222222",
+      "departmentName": "Nội khoa",
+      "hasAvailability": true,
+      "nextAvailableAtUtc": "2027-01-04T01:00:00+00:00",
+      "nextRoomName": "Phòng 101"
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "totalCount": 1,
+  "totalPages": 1,
+  "departments": [{ "id": "22222222-2222-2222-2222-222222222222", "name": "Nội khoa" }],
+  "rooms": [{ "id": "33333333-3333-3333-3333-333333333333", "name": "Phòng 101" }]
+}
+```
+
+```json
+{
+  "doctorId": "55555555-5555-5555-5555-555555555555",
+  "doctorName": "Bác sĩ An",
+  "departmentName": "Nội khoa",
+  "fromDate": "2027-01-04",
+  "toDate": "2027-01-04",
+  "items": [
+    {
+      "timeSlotId": "11111111-1111-1111-1111-111111111111",
+      "doctorId": "55555555-5555-5555-5555-555555555555",
+      "doctorName": "Bác sĩ An",
+      "departmentName": "Nội khoa",
+      "roomId": "33333333-3333-3333-3333-333333333333",
+      "roomName": "Phòng 101",
+      "appointmentDate": "2027-01-04",
+      "startTime": "08:00:00",
+      "endTime": "08:30:00",
+      "capacity": 3,
+      "bookedCount": 2,
+      "remainingCapacity": 1,
+      "isAvailable": true,
+      "hasCapacityInvariantViolation": false
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
 ## Bổ sung Prompt 03.7 — Doctor và Patient
 
 API đã triển khai Admin-only list/detail/create/update cho Doctor, list/detail/update cho Patient và owner endpoints `GET /api/doctors/me`, `GET /api/patients/me`. Query có search/filter/sort/pagination; update dùng rowversion; tạo/sửa có audit; không có DELETE và không trả password/token/security stamp. Chi tiết endpoint và quyền tại [doctor-patient-management.md](doctor-patient-management.md).
@@ -41,7 +106,7 @@ Lịch định kỳ dùng `DayOfWeek`, `StartTime`, `EndTime`; không có ngày 
 
 ### TimeSlot
 
-`GET /api/time-slots` và `/{id}` dành cho Admin/Receptionist; `GET /me` dành riêng cho Doctor và lấy DoctorId từ JWT. Admin được `POST /preview`, `POST /generate`, `PUT /{id}/capacity`, `POST /{id}/open|close`. `GET /options` cung cấp bộ lọc và lịch làm việc đang hoạt động cho Admin/Receptionist. Patient/anonymous không được truy cập module quản trị. Không có DELETE và chưa có `GET /doctors/{id}/slots` cho Patient.
+`GET /api/time-slots` và `/{id}` dành cho Admin/Receptionist; `GET /me` dành riêng cho Doctor và lấy DoctorId từ JWT. Admin được `POST /preview`, `POST /generate`, `PUT /{id}/capacity`, `POST /{id}/open|close`. `GET /options` cung cấp bộ lọc và lịch làm việc đang hoạt động cho Admin/Receptionist. Patient/anonymous không được truy cập module quản trị. Không có DELETE. Patient dùng route discovery `GET /doctors/{id}/slots` riêng.
 
 Request generation gồm `doctorScheduleId`, `from`, `to`, `durationMinutes`, `capacity`. Preview trả số slot mới, đã tồn tại, xung đột, đã qua, phần phút lẻ và tổng sức chứa mới. Generation trả số đã tạo/bỏ qua, kiểm tra lại trong transaction. List lọc Doctor/Department/Room/ngày/trạng thái/số chỗ, phân trang 10/20/50. API trả 200/204 khi thành công, 400/401/403/404/409 tương ứng lỗi dữ liệu, xác thực, quyền, tài nguyên hoặc xung đột. MVC giữ JWT phía server và dùng POST antiforgery.
 
@@ -103,47 +168,11 @@ Khi Access Token hết hạn, v1 yêu cầu đăng nhập lại; cookie không �
 
 ### `GET /doctors`
 
-Query dự kiến: `search`, `departmentId`, `page=1`, `pageSize=20`.
-
-```json
-{
-  "items": [
-    {
-      "id": "41879991-b095-414a-a959-c42b7b388a34",
-      "displayName": "Bác sĩ minh họa",
-      "department": { "id": "28fcb523-5a52-472b-b88d-3bd68fbe031a", "name": "Nội tổng quát" },
-      "rooms": [{ "id": "3f1f5dd8-b277-45cb-a44e-4cbef159ece7", "name": "Phòng A" }]
-    }
-  ],
-  "page": 1,
-  "pageSize": 20,
-  "totalCount": 1
-}
-```
-
-Response: `200`; bộ lọc sai `400`. Danh sách rỗng vẫn `200`.
+Contract và ví dụ hiện hành được ghi ở đầu tài liệu. Route này yêu cầu Patient và trả `DoctorDiscoveryPage`.
 
 ### `GET /doctors/{id}/slots`
 
-Query bắt buộc: `fromDate`, `toDate`; **đề xuất** giới hạn khoảng tra cứu tối đa 31 ngày.
-
-```json
-{
-  "doctorId": "41879991-b095-414a-a959-c42b7b388a34",
-  "timeZone": "Asia/Ho_Chi_Minh",
-  "items": [
-    {
-      "id": "1e9b31c5-6975-4298-ac44-f1e30ff03d40",
-      "startAt": "2026-11-20T08:00:00+07:00",
-      "endAt": "2026-11-20T08:30:00+07:00",
-      "roomName": "Phòng A",
-      "remainingCapacity": 2
-    }
-  ]
-}
-```
-
-Response: `200`, `400`, `404`. Remaining capacity là snapshot; POST phải kiểm tra lại.
+Hỗ trợ một `date` hoặc cặp `fromDate`/`toDate` tối đa 30 ngày. Response `200`, lỗi `400`/`404`; số chỗ còn lại chỉ là snapshot, thao tác đặt lịch sau này phải kiểm tra lại.
 
 ## 5. Appointment
 

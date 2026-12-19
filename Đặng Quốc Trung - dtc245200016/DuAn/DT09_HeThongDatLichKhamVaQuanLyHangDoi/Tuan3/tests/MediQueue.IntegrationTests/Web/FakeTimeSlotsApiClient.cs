@@ -19,7 +19,8 @@ public sealed class FakeTimeSlotsApiClient : ITimeSlotsApiClient
     public Task<ApiClientResult<TimeSlotPreviewResponse>> PreviewAsync(string token, TimeSlotGenerationRequest request, CancellationToken ct) =>
         Task.FromResult(ApiClientResult<TimeSlotPreviewResponse>.Success(new(request.DoctorScheduleId, "Bác sĩ A",
             "Phòng 101", request.From, request.To, request.DurationMinutes, request.Capacity,
-            1, 0, 0, 0, 0, request.Capacity, [new(request.From, new(7, 30), new(8, 0), "new")])));
+            request.Capacity == 98 ? 0 : 1, 0, 0, 0, 0, request.Capacity == 98 ? 0 : request.Capacity,
+            request.Capacity == 98 ? [] : [new(request.From, new(7, 30), new(8, 0), "new")])));
     public Task<ApiClientResult<TimeSlotGenerationResult>> GenerateAsync(string token, TimeSlotGenerationRequest request, CancellationToken ct) =>
         Task.FromResult(ApiClientResult<TimeSlotGenerationResult>.Success(new(1, 0, 0, 0)));
     public Task<ApiClientResult<TimeSlotItem>> UpdateCapacityAsync(string token, Guid id, UpdateTimeSlotCapacityRequest request, CancellationToken ct) =>

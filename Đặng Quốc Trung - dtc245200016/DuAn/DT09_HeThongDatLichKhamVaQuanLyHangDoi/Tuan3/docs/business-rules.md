@@ -1,5 +1,12 @@
 # Quy tắc nghiệp vụ
 
+## Tra cứu bác sĩ và khung giờ còn chỗ (04.4)
+
+- Chỉ Patient đã đăng nhập được dùng hai route discovery `/doctors` và `/doctors/{id}/slots`; các API quản trị `/api/doctors` và `/api/time-slots` giữ nguyên quyền cũ. DTO chỉ chứa tên hiển thị, chuyên khoa, phòng và số chỗ, không chứa dữ liệu Identity hoặc bệnh nhân.
+- Bác sĩ hiển thị khi hồ sơ, tài khoản và chuyên khoa đều hoạt động. Bộ lọc phòng dựa trên lịch làm việc hoặc slot thực tế; bác sĩ không có phòng cố định trong schema.
+- Slot còn chỗ khi bác sĩ, tài khoản, chuyên khoa, phòng, lịch nguồn và slot đều hoạt động; slot chưa bắt đầu, gắn đúng bác sĩ/phòng theo lịch, `BookedCount` hợp lệ và nhỏ hơn `Capacity`. Số chỗ còn lại lấy từ `Capacity - BookedCount`, không từ QueueNumber. Dữ liệu vượt sức chứa được đánh dấu lỗi invariant, không hiển thị như còn chỗ.
+- Discovery chỉ đọc dữ liệu tại thời điểm truy vấn, không giữ chỗ hoặc tạo Appointment. Giai đoạn đặt lịch phải kiểm tra lại trong transaction.
+
 ## Khung giờ khám theo ngày (04.3)
 
 - Từ lịch làm việc định kỳ đang hoạt động, Admin sinh slot vào đúng thứ trong khoảng tối đa 30 ngày. Thời lượng hỗ trợ 15/20/30/45/60 phút, mặc định 30 phút; sức chứa từ 1 đến 100, mặc định 1. Đây là cấu hình triển khai ban đầu, không phải yêu cầu cố định của đề tài.

@@ -40,6 +40,28 @@ public sealed partial class TimeSlotWebFlowTests : IClassFixture<MediQueueWebFac
         Assert.Equal("/account/access-denied", denied.Headers.Location!.AbsolutePath);
     }
 
+    [Fact]
+    public async Task Empty_preview_explains_result_and_disables_confirmation()
+    {
+        using HttpClient admin = Client();
+        await Login(admin, "admin@mediqueue.test");
+        string page = await (await admin.GetAsync("/TimeSlots/Generate")).Content.ReadAsStringAsync();
+        Match token = Token().Match(page);
+        using HttpResponseMessage response = await admin.PostAsync("/TimeSlots/Preview", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["DoctorScheduleId"] = Guid.NewGuid().ToString(),
+            ["From"] = "2027-01-04",
+            ["To"] = "2027-01-04",
+            ["DurationMinutes"] = "30",
+            ["Capacity"] = "98",
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+        }));
+        string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Không có khung giờ nào", html);
+        Assert.Matches("disabled[^>]*>Xác nhận sinh khung giờ", html);
+    }
+
     private async Task Login(HttpClient client, string email)
     {
         string html = await (await client.GetAsync("/account/login")).Content.ReadAsStringAsync();

@@ -5,6 +5,7 @@ using MediQueue.Appointment.Api.Services.Catalogs;
 using MediQueue.Appointment.Api.Services.Users;
 using MediQueue.Appointment.Api.Services.Profiles;
 using MediQueue.Appointment.Api.Services.Scheduling;
+using MediQueue.Appointment.Api.Services.Discovery;
 using MediQueue.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,7 @@ builder.Services.AddScoped<IDoctorManagementService, DoctorManagementService>();
 builder.Services.AddScoped<IPatientManagementService, PatientManagementService>();
 builder.Services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
 builder.Services.AddScoped<ITimeSlotService, TimeSlotService>();
+builder.Services.AddScoped<IDoctorDiscoveryService, DoctorDiscoveryService>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();

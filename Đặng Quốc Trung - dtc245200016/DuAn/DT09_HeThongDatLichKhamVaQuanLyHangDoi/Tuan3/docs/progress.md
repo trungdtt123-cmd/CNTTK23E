@@ -1,5 +1,13 @@
 # Nhật ký tiến độ MediQueue
 
+## 2026-12-19 — Prompt 04.4: Patient discovery
+
+- Milestone A/B: rà Doctor, Department, Room, DoctorSchedule, TimeSlot và quyền hiện có. Chọn chính sách yêu cầu JWT Patient vì chưa có quyết định mở discovery cho anonymous. DTO chỉ chứa dữ liệu phục vụ chọn bác sĩ/slot.
+- Milestone C: triển khai service read-only dùng `AsNoTracking`, filter/pagination phía SQL và hai route chính xác `GET /doctors`, `GET /doctors/{id}/slots`. Bác sĩ cần hồ sơ/tài khoản/chuyên khoa hoạt động. Slot còn chỗ dựa trên `BookedCount`, `Capacity`, trạng thái và giờ Việt Nam.
+- Milestone D/E: typed API client gọi đúng route, MVC Patient, card bác sĩ, bộ lọc, danh sách slot và empty state. Sidebar/dashboard Patient có mục Tìm bác sĩ. Preview TimeSlot rỗng hiển thị thông báo; nút xác nhận bị khóa khi không có slot mới.
+- Milestone F: unit test chính sách khả dụng, API integration test route/role/DTO và MVC flow test. Test fake không chứng minh truy vấn SQL Server thật; SQL read-only **NOT VERIFIED**.
+- Milestone G: restore/build PASS; unit 55/55 PASS; integration 151 PASS, 4 SKIPPED (SQL read-only); format verification, `git diff --check` PASS. EF pending model changes: không có thay đổi. UTF-8/liên kết tài liệu sẽ kiểm tra cuối. SQL Server thật, HTTPS với tài khoản thật và browser visual QA **NOT VERIFIED**. Không tạo Migration, không ghi database, không stage/commit/push.
+
 ## 2026-12-19 — Prompt 04.3: TimeSlot
 
 - Milestone A: kiểm tra `TimeSlot` hiện có với `Capacity`, `BookedCount`, `IsActive`, `RowVersion`, FK và check constraints. Schema đủ dùng; không tạo/apply Migration.

@@ -1,0 +1,26 @@
+.discovery-page { max-width: 1200px; }
+.discovery-panel, .doctor-card, .slot-card, .discovery-empty { background: #fff; border: 1px solid #e3ecf3; border-radius: 20px; box-shadow: 0 10px 30px rgba(26, 70, 100, .06); }
+.discovery-panel { padding: 1.5rem; margin: 1.5rem 0; }
+.discovery-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
+.discovery-filters label { display: grid; gap: .4rem; color: #28435a; font-weight: 600; min-width: 165px; flex: 1; }
+.discovery-filters input:not([type="checkbox"]), .discovery-filters select { min-height: 44px; border: 1px solid #cbdce8; border-radius: 12px; padding: .55rem .8rem; background: #fff; color: #173b55; }
+.discovery-filters input:focus-visible, .discovery-filters select:focus-visible { outline: 3px solid rgba(31, 139, 163, .25); border-color: #258da8; }
+.discovery-filters .discovery-check { display: flex; align-items: center; gap: .55rem; min-width: 210px; font-weight: 500; }
+.discovery-check input { width: 18px; height: 18px; accent-color: #1589a8; }
+.discovery-count { color: #45647b; margin: 1.25rem 0; }
+.doctor-card-grid, .slot-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+.doctor-card, .slot-card { padding: 1.5rem; transition: transform .18s ease, box-shadow .18s ease; }
+.doctor-card:hover, .slot-card:hover { transform: translateY(-3px); box-shadow: 0 16px 35px rgba(26, 70, 100, .1); }
+.doctor-card-top { display: flex; justify-content: space-between; align-items: start; gap: .8rem; }
+.doctor-avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: #0e7897; background: #e8f5f8; font-size: 1.35rem; font-weight: 700; }
+.doctor-card h2 { font-size: 1.2rem; margin: 1.15rem 0 .25rem; color: #163c55; }
+.doctor-specialty { color: #167e9d; font-weight: 600; }
+.doctor-next { min-height: 3rem; color: #546f83; font-size: .93rem; }
+.doctor-card .btn { margin-top: .5rem; }
+.slot-card > div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: #16455f; }
+.slot-card > div strong { font-size: 1.1rem; }
+.slot-card p { color: #526e81; margin: .85rem 0; }
+.slot-card-unavailable { background: #f8fafc; }
+.discovery-empty { padding: 3rem 1.5rem; text-align: center; color: #526e81; }
+.discovery-empty h2 { color: #244960; font-size: 1.25rem; }
+@media (prefers-reduced-motion: reduce) { .doctor-card, .slot-card { transition: none; } .doctor-card:hover, .slot-card:hover { transform: none; } }

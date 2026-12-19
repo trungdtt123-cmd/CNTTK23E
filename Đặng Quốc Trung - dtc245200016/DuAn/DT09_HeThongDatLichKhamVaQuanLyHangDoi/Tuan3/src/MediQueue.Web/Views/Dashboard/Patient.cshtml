@@ -6,6 +6,7 @@
     string displayName = string.IsNullOrWhiteSpace(data.FullName) ? Model.Dashboard.Account.DisplayName : data.FullName;
     IReadOnlyList<QuickActionViewModel> actions = new[]
     {
+        new QuickActionViewModel("Tìm bác sĩ", "Xem bác sĩ và khung giờ còn chỗ", "stethoscope", "FindDoctors", "Index"),
         new QuickActionViewModel("Hồ sơ cá nhân", "Cập nhật thông tin liên hệ", "user", "Account", "Profile"),
         new QuickActionViewModel("Đổi mật khẩu", "Bảo vệ tài khoản của bạn", "lock", "Account", "ChangePassword"),
         new QuickActionViewModel("Trang chủ", "Khám phá MediQueue", "home", "Home", "Index")

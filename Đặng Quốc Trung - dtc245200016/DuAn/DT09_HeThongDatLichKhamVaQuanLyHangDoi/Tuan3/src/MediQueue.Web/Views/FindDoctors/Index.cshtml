@@ -1,0 +1,39 @@
+@model MediQueue.Web.Models.ViewModels.Discovery.DoctorSearchViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Tìm bác sĩ";
+    var data = Model.Results;
+}
+<div class="dashboard-page discovery-page">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Chăm sóc sức khỏe</span><h1>Tìm bác sĩ phù hợp</h1><p>Tra cứu chuyên khoa và lịch khám còn chỗ theo ngày bạn mong muốn.</p></div></header>
+    <section class="discovery-panel" aria-label="Bộ lọc bác sĩ">
+        <form asp-action="Index" method="get" class="discovery-filters" role="search">
+            <label>Tên bác sĩ<input name="keyword" value="@Model.Query.Keyword" placeholder="Nhập tên bác sĩ" /></label>
+            <label>Chuyên khoa<select name="departmentId"><option value="">Tất cả chuyên khoa</option>@foreach(var option in data.Departments){<option value="@option.Id" selected="@(Model.Query.DepartmentId == option.Id)">@option.Name</option>}</select></label>
+            <label>Phòng khám<select name="roomId"><option value="">Tất cả phòng khám</option>@foreach(var option in data.Rooms){<option value="@option.Id" selected="@(Model.Query.RoomId == option.Id)">@option.Name</option>}</select></label>
+            <label>Ngày khám<input type="date" name="date" value="@Model.Query.Date?.ToString("yyyy-MM-dd")" /></label>
+            <label class="discovery-check"><input type="checkbox" name="hasAvailability" value="true" checked="@(Model.Query.HasAvailability == true)" /> Chỉ xem bác sĩ còn lịch</label>
+            <input type="hidden" name="pageSize" value="@Model.Query.PageSize" />
+            <button type="submit" class="btn btn-primary">Tìm kiếm</button><a asp-action="Index" class="btn btn-ghost">Đặt lại</a>
+        </form>
+    </section>
+    <p class="discovery-count" aria-live="polite">Tìm thấy <strong>@data.TotalCount</strong> bác sĩ phù hợp</p>
+    @if(data.Items.Count == 0){
+        <section class="discovery-empty"><h2>Chưa tìm thấy bác sĩ phù hợp</h2><p>Hãy thử chuyên khoa, phòng khám hoặc ngày khác.</p></section>
+    }else{
+        <div class="doctor-card-grid">
+            @foreach(var doctor in data.Items){
+                <article class="doctor-card">
+                    <div class="doctor-card-top"><span class="doctor-avatar" aria-hidden="true">@doctor.DisplayName.Trim()[..1].ToUpperInvariant()</span><span class="status-badge @(doctor.HasAvailability ? "is-active" : "is-inactive")">@(doctor.HasAvailability ? "Có lịch còn chỗ" : "Chưa có lịch còn chỗ")</span></div>
+                    <h2>@doctor.DisplayName</h2><p class="doctor-specialty">@doctor.DepartmentName</p>
+                    @if(doctor.NextAvailableAtUtc is not null){<p class="doctor-next">Lịch gần nhất: @doctor.NextAvailableAtUtc.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") @if(doctor.NextRoomName is not null){<span>· @doctor.NextRoomName</span>}</p>}
+                    <a class="btn btn-secondary" asp-action="Slots" asp-route-id="@doctor.DoctorId" asp-route-date="@(Model.Query.Date?.ToString("yyyy-MM-dd") ?? doctor.NextAvailableAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd"))">Xem lịch khám</a>
+                </article>
+            }
+        </div>
+        <nav class="catalog-pagination" aria-label="Phân trang bác sĩ"><span>Trang @data.Page / @Math.Max(1,data.TotalPages)</span><div>
+        @if(data.Page > 1){<a asp-action="Index" asp-route-keyword="@Model.Query.Keyword" asp-route-departmentId="@Model.Query.DepartmentId" asp-route-roomId="@Model.Query.RoomId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-hasAvailability="@Model.Query.HasAvailability" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page-1)">Trước</a>}
+        @if(data.Page < data.TotalPages){<a asp-action="Index" asp-route-keyword="@Model.Query.Keyword" asp-route-departmentId="@Model.Query.DepartmentId" asp-route-roomId="@Model.Query.RoomId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-hasAvailability="@Model.Query.HasAvailability" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page+1)">Sau</a>}
+        </div></nav>
+    }
+</div>

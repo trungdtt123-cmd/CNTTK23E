@@ -1,0 +1,33 @@
+@model MediQueue.Web.Models.ViewModels.Discovery.DoctorSlotsViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Lịch khám của bác sĩ";
+    var data = Model.Results;
+}
+<div class="dashboard-page discovery-page">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>@data.DoctorName</h1><p>@data.DepartmentName · Xem khung giờ và số chỗ còn lại.</p></div><a asp-action="Index" class="btn btn-ghost">Tìm bác sĩ khác</a></header>
+    <section class="discovery-panel"><form asp-action="Slots" asp-route-id="@data.DoctorId" method="get" class="discovery-filters">
+        <label>Ngày khám<input type="date" name="date" value="@(Model.Query.Date ?? data.FromDate).ToString("yyyy-MM-dd")" /></label>
+        <label class="discovery-check"><input type="checkbox" name="includeUnavailable" value="true" checked="@Model.Query.IncludeUnavailable" /> Hiển thị cả khung giờ hết chỗ</label>
+        <button class="btn btn-primary" type="submit">Xem lịch</button>
+    </form></section>
+    <p class="discovery-count" aria-live="polite">Có <strong>@data.TotalCount</strong> khung giờ phù hợp</p>
+    @if(data.Items.Count == 0){<section class="discovery-empty"><h2>Ngày này chưa có khung giờ phù hợp</h2><p>Hãy chọn ngày khác hoặc tìm bác sĩ khác.</p></section>}
+    else{
+        <div class="slot-card-grid">
+        @foreach(var slot in data.Items){
+            <article class="slot-card @(slot.IsAvailable ? "" : "slot-card-unavailable")">
+                <div><strong>@slot.StartTime.ToString("HH:mm") – @slot.EndTime.ToString("HH:mm")</strong><span>@slot.AppointmentDate.ToString("dd/MM/yyyy")</span></div>
+                <p>@slot.RoomName</p>
+                <p>Đã đặt @slot.BookedCount / @slot.Capacity · Còn @slot.RemainingCapacity chỗ</p>
+                <span class="status-badge @(slot.IsAvailable ? "is-active" : "is-inactive")">@(slot.IsAvailable ? "Còn chỗ" : "Không khả dụng")</span>
+                @if(slot.HasCapacityInvariantViolation){<p class="text-danger">Dữ liệu sức chứa cần được kiểm tra.</p>}
+            </article>
+        }
+        </div>
+        <nav class="catalog-pagination" aria-label="Phân trang khung giờ"><span>Trang @data.Page / @Math.Max(1,data.TotalPages)</span><div>
+        @if(data.Page > 1){<a asp-action="Slots" asp-route-id="@data.DoctorId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-fromDate="@Model.Query.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.Query.ToDate?.ToString("yyyy-MM-dd")" asp-route-includeUnavailable="@Model.Query.IncludeUnavailable" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page-1)">Trước</a>}
+        @if(data.Page < data.TotalPages){<a asp-action="Slots" asp-route-id="@data.DoctorId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-fromDate="@Model.Query.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.Query.ToDate?.ToString("yyyy-MM-dd")" asp-route-includeUnavailable="@Model.Query.IncludeUnavailable" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page+1)">Sau</a>}
+        </div></nav>
+    }
+</div>

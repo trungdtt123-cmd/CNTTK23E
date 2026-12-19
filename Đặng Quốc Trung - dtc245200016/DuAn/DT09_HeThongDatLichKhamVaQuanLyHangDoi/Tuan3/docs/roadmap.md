@@ -21,7 +21,9 @@ Tuần 1 nằm tại `Tuan1`, đã hoàn tất nền tảng đến commit nguồ
 
 Tiến độ 04.2: module lịch định kỳ có API/MVC và kiểm thử không ghi database chính. Kiểm chứng concurrency SQL Server cần môi trường test cô lập.
 
-Tiến độ 04.3: TimeSlot theo ngày có preview, generation, capacity và mở/đóng. Tra cứu slot dành cho Patient và sáu API tối thiểu vẫn chờ các giai đoạn tiếp theo. Chưa kiểm chứng ghi đồng thời trên SQL Server cô lập.
+Tiến độ 04.3: TimeSlot theo ngày có preview, generation, capacity và mở/đóng. Chưa kiểm chứng ghi đồng thời trên SQL Server cô lập.
+
+Tiến độ 04.4: Patient đã có tra cứu bác sĩ và slot còn chỗ qua `GET /doctors`, `GET /doctors/{id}/slots`; hai route đã được integration test. Bốn API còn lại liên quan đặt lịch và hàng đợi vẫn chờ giai đoạn sau. SQL Server thật và browser visual QA chưa xác minh.
 | Tuần 4 / `Tuan4` | Ổn định sau luồng Tuần 3 | Sửa lỗi tích hợp, bổ sung edge case và hoàn thiện minh chứng còn thiếu | Regression sạch, không làm yếu assertion hoặc thay đổi quy tắc đã chốt |
 | Tuần 5 / `Tuan5` | Độ tin cậy messaging | Recovery outbox/inbox, retry/DLQ, quan sát và vận hành Windows | Redelivery không cấp trùng; sự cố tạm thời có đường phục hồi |
 | Tuần 6 / `Tuan6` | Realtime và trải nghiệm hàng đợi | Tối ưu snapshot/reconnect, queue version và UX theo Role | Không lộ dữ liệu Patient khác; reconnect không mất trạng thái |
