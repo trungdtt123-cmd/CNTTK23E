@@ -1,0 +1,12 @@
+@model MediQueue.Contracts.Scheduling.DoctorScheduleItem
+@{
+    Layout = "_DashboardLayout"; ViewData["Title"] = "Chi tiết lịch làm việc";
+    string day = Model.DayOfWeek == DayOfWeek.Sunday ? "Chủ nhật" : "Thứ " + ((int)Model.DayOfWeek + 1);
+    bool admin = User.IsInRole("Admin");
+}
+<div class="dashboard-page catalog-page"><header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám định kỳ</span><h1>Chi tiết lịch làm việc</h1><p>@Model.DoctorName · @day</p></div>@if (admin) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-secondary">Chỉnh sửa</a> }</header>
+<section class="catalog-panel"><dl class="row p-4"><dt class="col-sm-4">Bác sĩ</dt><dd class="col-sm-8">@Model.DoctorName</dd><dt class="col-sm-4">Chuyên khoa</dt><dd class="col-sm-8">@Model.DepartmentName</dd><dt class="col-sm-4">Phòng khám</dt><dd class="col-sm-8">@Model.RoomCode · @Model.RoomName</dd><dt class="col-sm-4">Ngày làm việc</dt><dd class="col-sm-8">@day</dd><dt class="col-sm-4">Thời gian</dt><dd class="col-sm-8">@Model.StartTime.ToString("HH:mm")–@Model.EndTime.ToString("HH:mm")</dd><dt class="col-sm-4">Trạng thái</dt><dd class="col-sm-8"><span class="status-badge @(Model.IsActive ? "is-active" : "is-inactive")">@(Model.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")</span></dd><dt class="col-sm-4">Khung giờ liên kết</dt><dd class="col-sm-8">@Model.TimeSlotCount</dd></dl>
+<div class="catalog-form-actions p-4 pt-0"><a asp-action="Index" class="btn btn-ghost">Quay lại</a>@if (admin) { <button class="btn btn-secondary" type="button" data-bs-toggle="modal" data-bs-target="#scheduleConfirm">@(Model.IsActive ? "Ngừng hoạt động" : "Kích hoạt lại")</button> }</div></section></div>
+@if (admin) {
+<div class="modal fade" id="scheduleConfirm" tabindex="-1" aria-labelledby="scheduleConfirmTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="scheduleConfirmTitle">Xác nhận thay đổi trạng thái</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">Bạn có chắc muốn @(Model.IsActive ? "ngừng" : "kích hoạt lại") lịch làm việc này?</div><div class="modal-footer"><button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Hủy</button><form asp-action="@(Model.IsActive ? "Deactivate" : "Activate")" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit">Xác nhận</button></form></div></div></div></div>
+}

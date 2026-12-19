@@ -9,7 +9,7 @@ MediQueue là hệ thống đặt lịch khám và quản lý hàng đợi cho m
 
 ## Nền tảng kế thừa từ Tuần 2
 
-Tuần 3 kế thừa nguyên vẹn `361` tệp tracked từ commit `3669b69` của nhánh `origin/duan-tuan2-dtc245200016`. Prompt 04.1 chỉ khởi tạo, rà soát và kiểm thử nền tảng; chưa triển khai module nghiệp vụ mới của 04.2 trở đi.
+Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `origin/duan-tuan2-dtc245200016`. Module 04.2 bổ sung quản lý lịch làm việc bác sĩ theo thứ trong tuần: Admin quản lý, Doctor xem lịch của mình, Receptionist tra cứu. Chưa tạo khung giờ khám hay luồng đặt lịch.
 
 - Đăng ký tài khoản Patient; đăng nhập chung cho bốn vai trò; đăng xuất, đổi mật khẩu và cập nhật hồ sơ.
 - ASP.NET Core Identity, JWT Access Token cho API và Cookie Authentication cho MVC.
@@ -19,7 +19,7 @@ Tuần 3 kế thừa nguyên vẹn `361` tệp tracked từ commit `3669b69` c�
 - Tìm kiếm, lọc, sắp xếp, phân trang, validation, audit và kiểm soát cập nhật đồng thời ở các module đã triển khai.
 - Giao diện MVC responsive, có trạng thái loading/empty/error và hỗ trợ reduced motion.
 
-Chức năng lịch làm việc, khung giờ, đặt/hủy lịch, RabbitMQ, Queue Worker và SignalR chưa được triển khai ở checkpoint 04.1. Kế hoạch chi tiết được ghi tại [docs/week03-plan.md](docs/week03-plan.md) và [docs/roadmap.md](docs/roadmap.md).
+Lịch làm việc định kỳ đã có trong 04.2. Khung giờ khám, đặt/hủy lịch, RabbitMQ, Queue Worker và SignalR chưa triển khai. Kế hoạch chi tiết được ghi tại [docs/week03-plan.md](docs/week03-plan.md) và [docs/roadmap.md](docs/roadmap.md).
 
 ## Công nghệ và kiến trúc
 

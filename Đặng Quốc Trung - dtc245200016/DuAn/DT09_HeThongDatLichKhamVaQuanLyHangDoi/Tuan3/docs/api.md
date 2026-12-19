@@ -31,7 +31,13 @@ Không tạo riêng `PatientController`, `DoctorController`, `ReceptionistContro
 
 MVC Controller kế thừa `Controller`, nhận tương tác UI, dùng ViewModel và gọi backend qua HTTP API; không tham chiếu DbContext/Infrastructure. API Controller kế thừa `ControllerBase`, dùng `[ApiController]`, kiểm tra Role/quyền trên tài nguyên, gọi service/domain và trả DTO hoặc `ProblemDetails`. Không lặp nghiệp vụ đặt lịch giữa Patient/Receptionist, không truy cập SQL trực tiếp và không gọi controller khác. Route API được khai báo tường minh để bảo toàn sáu route trong baseline.
 
-Hiện trạng sau Prompt 03.7: API và Web MVC có controller/client thật cho Account, Dashboard, Users, Departments, Rooms, Doctors và Patients. Các controller booking/queue/schedule/slot chưa được triển khai. Không có endpoint placeholder giả thành công.
+Hiện trạng Tuần 3: API và Web MVC có controller/client thật cho Account, Dashboard, Users, Departments, Rooms, Doctors, Patients và DoctorSchedules. Booking/queue/slot chưa được triển khai. Không có endpoint placeholder giả thành công.
+
+### DoctorSchedule
+
+JWT `Admin` được gọi `GET/POST /api/doctor-schedules`, `GET/PUT /api/doctor-schedules/{id}`, `POST /api/doctor-schedules/{id}/activate|deactivate`, `GET /api/doctor-schedules/options`. `Receptionist` chỉ được GET danh sách, chi tiết và options. `Doctor` chỉ được `GET /api/doctor-schedules/me`, ánh xạ hồ sơ từ UserId trong token. `Patient` bị từ chối. Danh sách hỗ trợ lọc chuyên khoa/bác sĩ/phòng/thứ/trạng thái, tìm tên bác sĩ hoặc mã phòng, sắp xếp và phân trang 10/20/50.
+
+Lịch định kỳ dùng `DayOfWeek`, `StartTime`, `EndTime`; không có ngày cụ thể. API trả 201 khi tạo, 200 khi đọc/sửa, 204 khi đổi trạng thái, 400 cho dữ liệu sai, 401/403 theo xác thực/phân quyền, 404 khi không tồn tại, 409 khi chồng lấn hoặc có khung giờ liên kết. Không có DELETE. Web gửi command bằng POST có antiforgery và giữ JWT phía server.
 
 Web không proxy JWT ra browser. `AccountApiClient` và `DashboardApiClient` tạo request riêng, gắn Bearer theo session phía server, đặt timeout 15 giây, hỗ trợ cancellation và ánh xạ lỗi API thành kết quả có kiểu. Không có retry tự động.
 
@@ -297,7 +303,7 @@ Các endpoint sau thuộc phạm vi sản phẩm nhưng không phải API tối 
 | Doctors | `/admin/doctors` | GET, POST, PUT/PATCH, deactivate |
 | Departments | `/admin/departments` | CRUD có kiểm soát |
 | Rooms | `/admin/rooms` | CRUD có kiểm soát |
-| Schedules | `/admin/doctor-schedules` | CRUD + chống chồng lịch |
+| Schedules | `/api/doctor-schedules` | GET/POST/PUT và activate/deactivate; chống chồng lịch; không DELETE |
 | Slots | `/admin/appointment-slots` | Generate/list/lock theo schedule |
 | Reports | `/admin/reports/appointments` | GET aggregate có bộ lọc |
 

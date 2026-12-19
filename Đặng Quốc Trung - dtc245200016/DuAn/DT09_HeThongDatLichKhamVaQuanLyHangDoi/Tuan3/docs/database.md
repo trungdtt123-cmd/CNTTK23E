@@ -192,7 +192,7 @@ Các bảng Identity còn lại: `AspNetRoles`, `AspNetRoleClaims`, `AspNetUserC
 | `Patients` | `Id`, `UserId`, `FullName`, `DateOfBirth`, `PhoneNumber`, `IsActive`, `RowVersion` | Ngày sinh/số điện thoại có thể null | Hồ sơ Patient tối thiểu, không lưu bệnh án |
 | `Doctors` | `Id`, `UserId`, `DepartmentId`, `DisplayName`, `IsActive`, `RowVersion` | Không | Hồ sơ Doctor và chuyên khoa bắt buộc |
 | `Rooms` | `Id`, `Code`, `Name`, `Location`, `IsActive` | `Location` | Phòng khám trong một cơ sở |
-| `DoctorSchedules` | `DoctorId`, `RoomId`, `DayOfWeek`, `StartTime`, `EndTime`, `IsActive` | Không | Quy tắc lịch định kỳ |
+| `DoctorSchedules` | `DoctorId`, `RoomId`, `DayOfWeek`, `StartTime`, `EndTime`, `IsActive` | Không | Quy tắc lịch định kỳ; 04.2 tái sử dụng schema, không tạo Migration |
 | `TimeSlots` | `DoctorScheduleId`, `DoctorId`, `RoomId`, `StartAtUtc`, `EndAtUtc`, `Capacity`, `BookedCount`, `IsActive`, `RowVersion` | Không | Slot cụ thể và sức chứa |
 | `Appointments` | `TimeSlotId`, `PatientId`, `CreatedByUserId`, `Status`, các timestamp trạng thái, check-in, `RowVersion` | Check-in/hủy/NoShow/lý do tùy trạng thái | Lịch đã giữ chỗ; nguồn trạng thái lịch |
 | `DailyQueues` | `DoctorId`, `ServiceDate`, `LastIssuedNumber`, `CurrentTicketId`, `Version`, `RowVersion` | `CurrentTicketId` | Counter chỉ tăng và version queue Doctor/ngày |

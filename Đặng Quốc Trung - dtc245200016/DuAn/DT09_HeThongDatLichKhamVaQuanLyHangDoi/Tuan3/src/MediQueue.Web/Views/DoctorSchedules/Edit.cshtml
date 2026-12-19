@@ -1,0 +1,3 @@
+@model MediQueue.Web.Models.ViewModels.Scheduling.DoctorScheduleFormViewModel
+@{ Layout = "_DashboardLayout"; ViewData["Title"] = "Chỉnh sửa lịch làm việc"; }
+<div class="dashboard-page catalog-page"><header class="dashboard-page-heading"><div><span class="eyebrow">Quản lý chuyên môn</span><h1>Chỉnh sửa lịch làm việc</h1><p>Lịch đã có khung giờ khám sẽ được bảo vệ khỏi thay đổi.</p></div></header><section class="catalog-panel catalog-form-panel"><form asp-action="Edit" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<partial name="_Form" model="Model" /></form></section></div>

@@ -1,5 +1,13 @@
 # Nhật ký tiến độ MediQueue
 
+## 2026-12-19 — Prompt 04.2: DoctorSchedule
+
+- Milestone A/B: xác nhận model lịch định kỳ `DayOfWeek` và `TimeOnly`, không có ngày cụ thể/rowversion; giữ nguyên schema và migration. Bổ sung Domain update/activate/deactivate, DTO, validation và quy tắc nửa mở.
+- Milestone C: thêm service/API với phân quyền Admin/Doctor/Receptionist, kiểm tra phụ thuộc và lịch chồng lấn trong transaction `Serializable`; AuditLog cùng transaction; từ chối sửa/vô hiệu hóa lịch có TimeSlot. Không ghi dữ liệu vào MediQueue để kiểm thử.
+- Milestone D/E: thêm typed API client, MVC Controller, form/list/detail, lọc, phân trang, menu đúng Role, POST antiforgery và modal xác nhận.
+- Milestone F: unit test Domain, API integration test dùng fake service cho route/authorization/validation và MVC flow test cho ba vai trò, redirect, antiforgery, không lộ JWT. Chưa kiểm chứng transaction và hai request đồng thời trên SQL Server thật; **NOT VERIFIED**. Test API giả lập không chứng minh persistence.
+- Milestone G: restore/build PASS; unit 40/40 PASS; integration 137 PASS, 4 SKIPPED (read-only SQL); `dotnet format --verify-no-changes` và `git diff --check` PASS. Browser visual QA và HTTPS với tài khoản thật **NOT VERIFIED**. Không có Migration mới, không stage/commit/push.
+
 ## 1. Trạng thái tổng quan
 
 | Thuộc tính | Giá trị |

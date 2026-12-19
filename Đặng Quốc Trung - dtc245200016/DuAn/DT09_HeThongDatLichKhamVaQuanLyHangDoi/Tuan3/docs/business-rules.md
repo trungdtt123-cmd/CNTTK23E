@@ -1,5 +1,9 @@
 # Quy tắc nghiệp vụ
 
+## Lịch làm việc bác sĩ định kỳ (04.2)
+
+Lịch áp dụng theo thứ trong tuần, theo giờ Việt Nam. Khoảng giờ là nửa mở `[StartTime, EndTime)`; hai lịch liền kề hợp lệ. Trên cùng thứ, lịch hoạt động không được chồng giờ cho cùng bác sĩ hoặc cùng phòng. Bác sĩ, tài khoản, chuyên khoa và phòng phải hoạt động. Tạo/sửa/kích hoạt lại kiểm tra điều kiện trong transaction `Serializable`; xung đột trả 409. Lịch đã có bất kỳ TimeSlot liên kết không được sửa hoặc vô hiệu hóa; không xóa cứng, không tự thay đổi Appointment hoặc QueueTicket. AuditLog lưu UTC cùng transaction. Chưa tạo TimeSlot từ lịch định kỳ.
+
 ## 1. Quy ước
 
 - Mọi quy tắc được thực thi ở backend; validation phía client chỉ hỗ trợ trải nghiệm.

@@ -18,6 +18,8 @@ Tuần 1 nằm tại `Tuan1`, đã hoàn tất nền tảng đến commit nguồ
 | Tuần 1 / `Tuan1` | Phân tích, thiết kế và nền tảng | 9 project .NET 10; MVC/API host; Domain/EF/Identity persistence; InitialCreate | Đã hoàn thành: build/test/smoke và schema được xác minh |
 | Tuần 2 / `Tuan2` | Identity, Authentication, Authorization, dashboard và danh mục | JWT API, MVC Cookie, 4 dashboard; quản lý User, Department, Room, Doctor và Patient | Role + ownership, CSRF/session, concurrency và không lộ token được kiểm thử |
 | Tuần 3 / `Tuan3` | Hoàn thiện luồng đặt lịch và hàng đợi phân tán theo `04.1`–`04.14` | Lịch/slot, sáu API, outbox + RabbitMQ, Queue Worker, queue commands, SignalR và UI bốn Actor | Capacity/concurrency/idempotency, authorization, redelivery, group auth và end-to-end có test |
+
+Tiến độ 04.2: module lịch định kỳ có API/MVC và kiểm thử không ghi database chính. TimeSlot, đặt lịch và sáu API tối thiểu vẫn thuộc các giai đoạn sau; kiểm chứng concurrency SQL Server cần môi trường test cô lập.
 | Tuần 4 / `Tuan4` | Ổn định sau luồng Tuần 3 | Sửa lỗi tích hợp, bổ sung edge case và hoàn thiện minh chứng còn thiếu | Regression sạch, không làm yếu assertion hoặc thay đổi quy tắc đã chốt |
 | Tuần 5 / `Tuan5` | Độ tin cậy messaging | Recovery outbox/inbox, retry/DLQ, quan sát và vận hành Windows | Redelivery không cấp trùng; sự cố tạm thời có đường phục hồi |
 | Tuần 6 / `Tuan6` | Realtime và trải nghiệm hàng đợi | Tối ưu snapshot/reconnect, queue version và UX theo Role | Không lộ dữ liệu Patient khác; reconnect không mất trạng thái |

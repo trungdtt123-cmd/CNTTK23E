@@ -18,7 +18,8 @@ Các giới hạn xuyên suốt:
 | Giai đoạn | Phạm vi | Trạng thái sau Prompt 04.1 |
 |---|---|---|
 | 04.1 | Khởi tạo và xác minh nền tảng Tuần 3 | Hoàn thành, chờ sinh viên review/commit |
-| 04.2–04.14 | Các module nghiệp vụ và kiểm thử hoàn chỉnh | Chưa bắt đầu |
+| 04.2 | Quản lý lịch làm việc bác sĩ theo thứ trong tuần | Đã có Domain/DTO/service/API/MVC, kiểm thử unit và API giả lập; SQL Server concurrency và visual QA chưa xác minh |
+| 04.3–04.14 | Các module nghiệp vụ tiếp theo | Chưa bắt đầu |
 
 ## 3. Các lát cắt triển khai
 

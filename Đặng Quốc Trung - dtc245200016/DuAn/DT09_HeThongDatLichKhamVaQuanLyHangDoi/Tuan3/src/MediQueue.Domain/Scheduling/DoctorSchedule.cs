@@ -23,7 +23,7 @@ public sealed class DoctorSchedule
             throw new DomainRuleException("Schedule id, doctor id and room id are required.");
         }
 
-        if (endTime <= startTime)
+        if (!Enum.IsDefined(dayOfWeek) || endTime <= startTime)
         {
             throw new DomainRuleException("Schedule end time must be after start time.");
         }
@@ -56,4 +56,21 @@ public sealed class DoctorSchedule
     public Room Room { get; private set; } = null!;
 
     public ICollection<TimeSlot> TimeSlots { get; } = new List<TimeSlot>();
+
+    public void Update(Guid doctorId, Guid roomId, DayOfWeek dayOfWeek, TimeOnly startTime, TimeOnly endTime)
+    {
+        if (doctorId == Guid.Empty || roomId == Guid.Empty || !Enum.IsDefined(dayOfWeek) || endTime <= startTime)
+            throw new DomainRuleException("Thông tin lịch làm việc không hợp lệ.");
+        DoctorId = doctorId;
+        RoomId = roomId;
+        DayOfWeek = dayOfWeek;
+        StartTime = startTime;
+        EndTime = endTime;
+    }
+
+    public void Activate() => IsActive = true;
+    public void Deactivate() => IsActive = false;
+
+    public bool Overlaps(DayOfWeek day, TimeOnly start, TimeOnly end) =>
+        IsActive && DayOfWeek == day && StartTime < end && start < EndTime;
 }

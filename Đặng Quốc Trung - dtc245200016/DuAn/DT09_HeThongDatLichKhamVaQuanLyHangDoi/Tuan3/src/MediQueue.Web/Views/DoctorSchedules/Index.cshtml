@@ -1,0 +1,53 @@
+@model MediQueue.Web.Models.ViewModels.Scheduling.DoctorSchedulesIndexViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = Model.IsMine ? "Lịch làm việc của tôi" : "Lịch làm việc";
+    string dayLabel(DayOfWeek day) => day == DayOfWeek.Sunday ? "Chủ nhật" : "Thứ " + ((int)day + 1);
+    var data = Model.Results;
+}
+<div class="dashboard-page catalog-page">
+    <header class="dashboard-page-heading">
+        <div><span class="eyebrow">Lịch khám định kỳ</span><h1>@ViewData["Title"]</h1><p>Theo dõi thời gian làm việc và phòng khám theo từng thứ trong tuần.</p></div>
+        @if (Model.IsAdmin) { <a class="btn btn-primary" asp-action="Create">Thêm lịch làm việc</a> }
+    </header>
+    <section class="catalog-stats" aria-label="Thống kê lịch làm việc">
+        <article><span>Tổng lịch</span><strong>@data.Summary.Total</strong></article>
+        <article class="is-success"><span>Đang hoạt động</span><strong>@data.Summary.Active</strong></article>
+        <article class="is-muted"><span>Ngừng hoạt động</span><strong>@data.Summary.Inactive</strong></article>
+    </section>
+    <section class="catalog-panel">
+        <form method="get" asp-action="@(Model.IsMine ? "Me" : "Index")" class="catalog-filter" role="search">
+            @if (!Model.IsMine)
+            {
+                <input name="search" value="@Model.Query.Search" placeholder="Tên bác sĩ hoặc mã phòng" aria-label="Tìm kiếm" />
+                <select name="departmentId" aria-label="Chuyên khoa"><option value="">Mọi chuyên khoa</option>@foreach (var item in Model.Options.Departments) { <option value="@item.Id" selected="@(Model.Query.DepartmentId == item.Id)">@item.Label</option> }</select>
+                <select name="doctorId" aria-label="Bác sĩ"><option value="">Mọi bác sĩ</option>@foreach (var item in Model.Options.Doctors) { <option value="@item.Id" selected="@(Model.Query.DoctorId == item.Id)">@item.Label</option> }</select>
+                <select name="roomId" aria-label="Phòng khám"><option value="">Mọi phòng khám</option>@foreach (var item in Model.Options.Rooms) { <option value="@item.Id" selected="@(Model.Query.RoomId == item.Id)">@item.Label</option> }</select>
+            }
+            <select name="dayOfWeek" aria-label="Thứ trong tuần"><option value="">Mọi ngày</option>@foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day" selected="@(Model.Query.DayOfWeek == day)">@dayLabel(day)</option> }</select>
+            <select name="status" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="active" selected="@(Model.Query.Status == "active")">Đang hoạt động</option><option value="inactive" selected="@(Model.Query.Status == "inactive")">Ngừng hoạt động</option></select>
+            <select name="sortBy" aria-label="Sắp xếp"><option value="day" selected="@(Model.Query.SortBy == "day")">Theo ngày</option><option value="doctor" selected="@(Model.Query.SortBy == "doctor")">Theo bác sĩ</option><option value="room" selected="@(Model.Query.SortBy == "room")">Theo phòng</option><option value="start" selected="@(Model.Query.SortBy == "start")">Theo giờ bắt đầu</option></select>
+            <select name="pageSize" aria-label="Số dòng mỗi trang"><option value="10" selected="@(Model.Query.PageSize == 10)">10 / trang</option><option value="20" selected="@(Model.Query.PageSize == 20)">20 / trang</option><option value="50" selected="@(Model.Query.PageSize == 50)">50 / trang</option></select>
+            <button class="btn btn-secondary" type="submit">Áp dụng</button>
+            <a class="btn btn-ghost" asp-action="@(Model.IsMine ? "Me" : "Index")">Đặt lại</a>
+        </form>
+        @if (data.Items.Count == 0)
+        {
+            <div class="catalog-empty"><h2>Chưa có lịch phù hợp</h2><p>Hãy thay đổi bộ lọc để xem lịch làm việc khác.</p></div>
+        }
+        else
+        {
+            <div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>Ngày</th><th>Thời gian</th><th>Bác sĩ</th><th>Chuyên khoa</th><th>Phòng khám</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+                @foreach (var item in data.Items)
+                {
+                    <tr><td data-label="Ngày"><strong>@dayLabel(item.DayOfWeek)</strong></td><td data-label="Thời gian">@item.StartTime.ToString("HH:mm")–@item.EndTime.ToString("HH:mm")</td><td data-label="Bác sĩ">@item.DoctorName</td><td data-label="Chuyên khoa">@item.DepartmentName</td><td data-label="Phòng khám">@item.RoomCode · @item.RoomName</td><td data-label="Trạng thái"><span class="status-badge @(item.IsActive ? "is-active" : "is-inactive")">@(item.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")</span></td><td class="catalog-actions">@if (!Model.IsMine) { <a class="btn btn-ghost btn-sm" asp-action="Details" asp-route-id="@item.Id">Chi tiết</a> }</td></tr>
+                }
+            </tbody></table></div>
+            <nav class="catalog-pagination" aria-label="Phân trang"><span>Hiển thị @data.Items.Count / @data.TotalCount lịch</span><div>
+                @if (data.Page > 1) { <a asp-action="@(Model.IsMine ? "Me" : "Index")" asp-all-route-data='@(new Dictionary<string,string> { ["page"] = (data.Page - 1).ToString(), ["pageSize"] = Model.Query.PageSize.ToString(), ["dayOfWeek"] = Model.Query.DayOfWeek?.ToString() ?? "", ["status"] = Model.Query.Status ?? "", ["search"] = Model.Query.Search ?? "", ["departmentId"] = Model.Query.DepartmentId?.ToString() ?? "", ["doctorId"] = Model.Query.DoctorId?.ToString() ?? "", ["roomId"] = Model.Query.RoomId?.ToString() ?? "", ["sortBy"] = Model.Query.SortBy })'>Trước</a> }
+                <strong>Trang @data.Page / @Math.Max(data.TotalPages, 1)</strong>
+                @if (data.Page < data.TotalPages) { <a asp-action="@(Model.IsMine ? "Me" : "Index")" asp-all-route-data='@(new Dictionary<string,string> { ["page"] = (data.Page + 1).ToString(), ["pageSize"] = Model.Query.PageSize.ToString(), ["dayOfWeek"] = Model.Query.DayOfWeek?.ToString() ?? "", ["status"] = Model.Query.Status ?? "", ["search"] = Model.Query.Search ?? "", ["departmentId"] = Model.Query.DepartmentId?.ToString() ?? "", ["doctorId"] = Model.Query.DoctorId?.ToString() ?? "", ["roomId"] = Model.Query.RoomId?.ToString() ?? "", ["sortBy"] = Model.Query.SortBy })'>Sau</a> }
+            </div></nav>
+        }
+    </section>
+</div>

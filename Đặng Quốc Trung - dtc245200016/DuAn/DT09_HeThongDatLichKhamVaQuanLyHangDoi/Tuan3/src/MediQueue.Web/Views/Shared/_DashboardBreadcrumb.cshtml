@@ -7,6 +7,7 @@
         "Users" => action switch { "Create" => "Tạo tài khoản", "Edit" => "Chỉnh sửa nhân sự", "Details" => "Chi tiết tài khoản", _ => "Quản lý người dùng" },
         "Departments" => action switch { "Create" => "Thêm chuyên khoa", "Edit" => "Chỉnh sửa chuyên khoa", "Details" => "Chi tiết chuyên khoa", _ => "Quản lý chuyên khoa" },
         "Rooms" => action switch { "Create" => "Thêm phòng khám", "Edit" => "Chỉnh sửa phòng khám", "Details" => "Chi tiết phòng khám", _ => "Quản lý phòng khám" },
+        "DoctorSchedules" => action switch { "Create" => "Thêm lịch làm việc", "Edit" => "Chỉnh sửa lịch làm việc", "Details" => "Chi tiết lịch làm việc", "Me" => "Lịch làm việc của tôi", _ => "Lịch làm việc" },
         "Doctors" => action switch { "Create" => "Tạo hồ sơ bác sĩ", "Edit" => "Chỉnh sửa bác sĩ", "Details" => "Chi tiết bác sĩ", "Profile" => "Hồ sơ chuyên môn", _ => "Quản lý bác sĩ" },
         "Patients" => action switch { "Edit" => "Chỉnh sửa bệnh nhân", "Details" => "Chi tiết bệnh nhân", _ => "Quản lý bệnh nhân" },
         _ => action.Equals("ChangePassword", StringComparison.OrdinalIgnoreCase) ? "Đổi mật khẩu" : "Hồ sơ cá nhân"

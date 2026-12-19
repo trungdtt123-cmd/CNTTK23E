@@ -1,0 +1,14 @@
+@model MediQueue.Web.Models.ViewModels.Scheduling.DoctorScheduleFormViewModel
+@{
+    string dayLabel(DayOfWeek day) => day == DayOfWeek.Sunday ? "Chủ nhật" : "Thứ " + ((int)day + 1);
+}
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+<input asp-for="Id" type="hidden" />
+<div class="catalog-form-grid">
+    <div><label asp-for="DoctorId"></label><select asp-for="DoctorId" class="form-select"><option value="">Chọn bác sĩ</option>@foreach (var item in Model.Options.Doctors) { <option value="@item.Id">@item.Label</option> }</select><span asp-validation-for="DoctorId" class="text-danger"></span></div>
+    <div><label asp-for="RoomId"></label><select asp-for="RoomId" class="form-select"><option value="">Chọn phòng khám</option>@foreach (var item in Model.Options.Rooms) { <option value="@item.Id">@item.Label</option> }</select><span asp-validation-for="RoomId" class="text-danger"></span></div>
+    <div><label asp-for="DayOfWeek"></label><select asp-for="DayOfWeek" class="form-select">@foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@dayLabel(day)</option> }</select></div>
+    <div><label asp-for="StartTime"></label><input asp-for="StartTime" type="time" class="form-control" /><span asp-validation-for="StartTime" class="text-danger"></span></div>
+    <div><label asp-for="EndTime"></label><input asp-for="EndTime" type="time" class="form-control" /><span asp-validation-for="EndTime" class="text-danger"></span></div>
+</div>
+<div class="catalog-form-actions"><button type="submit" class="btn btn-primary">Lưu lịch làm việc</button><a asp-action="Index" class="btn btn-ghost">Quay lại</a></div>

@@ -36,7 +36,7 @@ flowchart LR
 
 Ba tiến trình web chạy độc lập trên Windows: API `5101/7101`, Web `5102/7102`, Notification `5103/7103` (HTTP/HTTPS). Queue Worker không mở cổng. Health endpoint chỉ chứng minh host khởi động, không đại diện cho chức năng nghiệp vụ.
 
-Controller tổ chức theo nghiệp vụ, không theo từng Actor: `AccountController`, `PatientsController`, `DoctorsController`, `AppointmentsController`, `QueuesController`, `DepartmentsController`, `RoomsController`, `TimeSlotsController`, `UsersController` và `DashboardController`. MVC Controller kế thừa `Controller`, phục vụ View/ViewModel và gọi backend qua HTTP; API Controller kế thừa `ControllerBase`, kiểm tra authorization/scope và trả JSON/HTTP status/`ProblemDetails`. Cả hai đều là thin controller, không gọi controller khác. Sau Prompt 03.7, Web/API đã có controller thật cho Account, Dashboard, Users, Departments, Rooms, Doctors và Patients; các controller lịch/queue tương lai chưa được tạo rỗng.
+Controller tổ chức theo nghiệp vụ, không theo từng Actor. MVC Controller kế thừa `Controller`, phục vụ View/ViewModel và gọi backend qua HTTP; API Controller kế thừa `ControllerBase`, kiểm tra authorization/scope và trả JSON/HTTP status/`ProblemDetails`. Cả hai đều là thin controller, không gọi controller khác. Web/API hiện có controller thật cho Account, Dashboard, Users, Departments, Rooms, Doctors, Patients và DoctorSchedules; các controller booking/queue/slot tương lai chưa được tạo rỗng.
 
 ## 2. Context diagram
 
