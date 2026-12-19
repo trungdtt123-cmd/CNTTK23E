@@ -1,0 +1,123 @@
+# Kế hoạch triển khai MediQueue — Tuần 3
+
+## 1. Mục tiêu và giới hạn
+
+Tuần 3 kế thừa commit Tuần 2 `3669b69` và hướng tới hoàn thiện luồng đặt lịch, cấp số, điều phối hàng đợi và cập nhật realtime. Mỗi giai đoạn chỉ được đánh dấu hoàn thành khi có mã chạy, kiểm thử phù hợp và bằng chứng cập nhật trong `progress.md`.
+
+Các giới hạn xuyên suốt:
+
+- Duy nhất database `MediQueue` trên `LAPTOP-AQFGUM9Q\SQLEXPRESS`; không tạo database theo tuần.
+- Không dùng Docker. RabbitMQ/Erlang chỉ cài native tại 04.7 khi sinh viên cho phép.
+- Web MVC chỉ gọi Web API; không truy cập DbContext/SQL Server.
+- Giữ bốn Role `Patient`, `Doctor`, `Receptionist`, `Admin` và toàn bộ bảo vệ Identity/JWT/Cookie/antiforgery hiện có.
+- Không chạy Migration, SQL ghi hoặc test ghi trên database phát triển nếu chưa có phê duyệt và môi trường test cô lập.
+- Mỗi thay đổi phải giữ transactional outbox/inbox, idempotency và concurrency control; không thay RabbitMQ bằng xử lý đồng bộ hoặc in-memory queue.
+
+## 2. Trạng thái checkpoint
+
+| Giai đoạn | Phạm vi | Trạng thái sau Prompt 04.1 |
+|---|---|---|
+| 04.1 | Khởi tạo và xác minh nền tảng Tuần 3 | Hoàn thành, chờ sinh viên review/commit |
+| 04.2–04.14 | Các module nghiệp vụ và kiểm thử hoàn chỉnh | Chưa bắt đầu |
+
+## 3. Các lát cắt triển khai
+
+### 04.1 — Khởi tạo và xác minh nền tảng
+
+- Kế thừa tracked-only từ commit `3669b69`; xác minh hash và phạm vi Git.
+- Rà soát 9 project, dependency, auth, entity/configuration/migration và công cụ môi trường.
+- Chạy restore/build/test/format, smoke test trong khả năng môi trường và cập nhật truy vết.
+- Gate: không có mã nghiệp vụ mới; không thay đổi database; tài liệu phản ánh đúng PASS/NOT VERIFIED.
+
+### 04.2 — Quản lý lịch làm việc bác sĩ
+
+- API/service/MVC cho DoctorSchedule theo đúng phạm vi Role.
+- Validation ngày hiệu lực, giờ bắt đầu/kết thúc, overlap và Department/Room đang hoạt động.
+- Gate: unit test invariant; integration test authorization, validation và optimistic concurrency.
+
+### 04.3 — TimeSlot và Capacity
+
+- Sinh/quản lý TimeSlot từ lịch làm việc; tách `Capacity` và `BookedCount`.
+- Xử lý trùng slot, giờ Việt Nam, slot quá khứ và cập nhật lịch đã có booking.
+- Gate: test boundary thời gian, overlap, capacity và race condition.
+
+### 04.4 — Tra cứu bác sĩ và khung giờ còn chỗ
+
+- Hoàn thiện contract Patient cho `GET /doctors` và `GET /doctors/{id}/slots`.
+- Lọc theo chuyên khoa/phòng/bác sĩ/ngày; chỉ trả slot hợp lệ và còn chỗ.
+- Gate: API contract, pagination/filter, dữ liệu tối thiểu và không dùng API quản trị để thay thế.
+
+### 04.5 — Đặt lịch khám
+
+- `POST /appointments` kiểm tra ownership, slot tương lai, trùng giờ và capacity.
+- Transaction nguyên tử: giữ chỗ, tạo Appointment `PendingNumber`, ghi idempotency và outbox yêu cầu cấp số.
+- Không tạo QueueTicket hoặc QueueNumber trong HTTP request.
+- Gate: duplicate request không tạo lịch lặp; hai request tranh chỗ không overbook; rollback không để dữ liệu dở dang.
+
+### 04.6 — Tra cứu và hủy lịch
+
+- `GET /appointments/{id}` và `DELETE /appointments/{id}` đúng Role/ownership.
+- Hủy trước `Slot.StartAt`, chưa phục vụ; giải phóng chỗ đúng một lần và không tái sử dụng số đã cấp.
+- Gate: kiểm thử 401/403/404, hủy lặp, deadline và race với cấp số/phục vụ.
+
+### 04.7 — RabbitMQ và outbox dispatcher
+
+- Tiền kiểm và xin phép trước khi cài RabbitMQ/Erlang native trên Windows.
+- Cấu hình connection bằng User Secrets/biến môi trường; định nghĩa exchange/queue/routing, retry giới hạn và DLQ.
+- Dispatcher publish outbox an toàn, có observability nhưng không log secret/PII.
+- Gate: broker health, publish confirm và recovery sau lỗi tạm thời.
+
+### 04.8 — Queue Worker cấp số
+
+- Consumer nhận yêu cầu, dùng inbox/message id để chống xử lý lặp.
+- Cấp QueueNumber nguyên dương duy nhất theo Doctor/ngày, chuyển Appointment sang `Waiting`, tạo QueueTicket và ghi `QueueChanged` vào outbox.
+- Gate: redelivery không cấp trùng; cạnh tranh consumer vẫn tuần tự/duy nhất; số hiển thị tối thiểu ba chữ số.
+
+### 04.9 — API tra cứu hàng đợi
+
+- `GET /queues/{doctorId}` trả snapshot đúng Role và phạm vi dữ liệu.
+- Waiting count/số người phía trước được đếm từ record/trạng thái/thứ tự, không lấy hiệu QueueNumber.
+- Gate: authorization/ownership, thứ tự slot rồi QueueNumber, không lộ Patient khác.
+
+### 04.10 — Check-in và điều phối lượt
+
+- Receptionist ghi check-in metadata; check-in không cấp số và không thêm trạng thái Appointment.
+- Chỉ Doctor phụ trách được call-next, complete, no-show; call-next là `Waiting → Serving` và không gọi slot tương lai.
+- Gate: mỗi Doctor tối đa một `Serving`; race giữa command không phá state; mọi thay đổi ghi `QueueChanged`.
+
+### 04.11 — Notification Service và SignalR
+
+- Consumer nhận `QueueChanged` qua RabbitMQ rồi phát SignalR; không phát trực tiếp từ transaction nghiệp vụ.
+- Hub xác thực và kiểm tra quyền group ở server; client reconnect và tải snapshot sau reconnect.
+- Gate: group isolation, duplicate event, reconnect/version và không lộ PII.
+
+### 04.12 — Quy trình Patient
+
+- Tra cứu, đặt/hủy lịch, xem lịch và theo dõi hàng đợi bằng MVC responsive.
+- Giữ JWT phía server, loading/empty/error, accessibility và reduced motion.
+- Gate: luồng Patient end-to-end, antiforgery, ownership và trải nghiệm mobile.
+
+### 04.13 — Quy trình Doctor, Receptionist và Admin
+
+- Doctor quản lý lịch/hàng đợi của mình; Receptionist hỗ trợ đặt/hủy/check-in/theo dõi; Admin quản trị cấu hình và giám sát.
+- Không hiển thị placeholder, số liệu giả hoặc nội dung kỹ thuật cho người dùng cuối.
+- Gate: authorization backend cho từng command và visual/responsive regression.
+
+### 04.14 — Quality gate Tuần 3
+
+- Restore/build/unit/integration/messaging/realtime/end-to-end, concurrency, security, format và smoke.
+- Đối chiếu đủ tám yêu cầu, sáu API và minh chứng thực tế; mục chưa kiểm tra phải ghi NOT VERIFIED.
+- Gate: không secret/bin/obj trong file dự kiến nộp, Git diff chỉ thuộc `Tuan3`, tài liệu và mã nguồn nhất quán.
+
+## 4. Thứ tự phụ thuộc
+
+`04.2 → 04.3 → 04.4 → 04.5 → 04.6 → 04.7 → 04.8 → 04.9 → 04.10 → 04.11 → 04.12/04.13 → 04.14`
+
+Mỗi giai đoạn phải giữ regression của Tuần 2. Thay đổi schema, package hoặc hạ tầng phải được tách rõ, review trước và không được ngầm thực hiện như một bước phụ.
+
+## 5. Git và bàn giao
+
+- Nhánh: `duan-tuan3-dtc245200016`.
+- Một Pull Request Tuần 3: `DuAn-Tuan3 - dtc245200016 - Đặng Quốc Trung`.
+- Có thể có nhiều commit thật theo lát cắt; không commit/push/PR tự động.
+- Commit khởi tạo đề xuất sau khi sinh viên nghiệm thu 04.1: `chore(tuan3): initialize week three foundation`.

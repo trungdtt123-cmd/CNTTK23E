@@ -1,0 +1,81 @@
+# Đối chiếu yêu cầu Đề tài 09
+
+## 1. Nguồn và giới hạn xác minh
+
+Nguồn repository lớp đã kiểm tra là `upstream/main` tại commit `20d0b8f7`. Lịch sử hiện tại đã dọn dữ liệu sinh viên và không chứa đặc tả chi tiết Đề tài 09 để đọc lại trực tiếp. Prompt 04.1 cung cấp tám yêu cầu chức năng và sáu REST API tối thiểu làm baseline bắt buộc cho Tuần 3.
+
+Nguồn này xác nhận:
+
+- Đặng Quốc Trung, MSSV `dtc245200016` được giao đề tài **09 – Hệ thống đặt lịch khám và quản lý hàng đợi**.
+- Đường dẫn nộp bắt đầu bằng `Đặng Quốc Trung - dtc245200016/DuAn/DT09_HeThongDatLichKhamVaQuanLyHangDoi/`.
+- Dự án kéo dài 9 tuần; mỗi tuần có thư mục và Pull Request riêng.
+
+README lớp xác nhận thông tin sinh viên, đề tài, đường dẫn và quy định 9 tuần nhưng không công bố đặc tả chi tiết về tám nhóm chức năng, sáu REST API tối thiểu, RabbitMQ hoặc SignalR.
+
+> **ORIGINAL TOPIC 09 DOCUMENT – NOT DIRECTLY RE-READ:** bảng dưới dùng nguyên tám yêu cầu và sáu API được cung cấp trong Prompt 04.1. Chúng là baseline bắt buộc của lần triển khai này, nhưng chưa thể dẫn chiếu tới một tệp đặc tả gốc riêng trong workspace.
+
+## 2. Truy vết quy định đã xác minh chính thức
+
+| Mã | Quy định đã xác minh | Bằng chứng trong dự án | Trạng thái |
+|---|---|---|---|
+| OFF-01 | Đúng sinh viên và MSSV | README này; metadata trong tài liệu | Đạt |
+| OFF-02 | Đúng đề tài 09 và tên đề tài | README, `docs/requirements.md` | Đạt |
+| OFF-03 | Đúng đường dẫn dự án | `DT09_HeThongDatLichKhamVaQuanLyHangDoi/Tuan3` | Đạt |
+| OFF-04 | Phát triển 9 tuần, mỗi tuần một thư mục/PR | `docs/roadmap.md`; cấu trúc `Tuan1`, `Tuan2`, `Tuan3` | Đạt trong phạm vi hiện tại |
+
+## 3. Baseline chức năng chi tiết của MediQueue
+
+Ký hiệu trạng thái:
+
+- **Đã triển khai:** có mã chạy cho đúng luồng yêu cầu.
+- **Đã thiết kế/nền tảng:** có tài liệu, Domain/EF/schema nhưng chưa có luồng nghiệp vụ hoàn chỉnh.
+- **Chưa triển khai:** được giữ trong roadmap, không xuất hiện như chức năng sẵn có trên UI.
+- **Đã kiểm thử thực tế:** có test chạy qua đúng luồng; test entity/metadata riêng lẻ không được tính là test end-to-end của yêu cầu.
+
+| # | Yêu cầu bắt buộc Prompt 04.1 | Thiết kế/nền tảng | Triển khai | Kiểm thử thực tế | Giai đoạn |
+|---|---|---|---|---|---|
+| 1 | Tra cứu bác sĩ hoặc phòng khám và khung giờ còn chỗ | Có Doctor/Department/Room/TimeSlot và thiết kế query | Chưa triển khai contract tra cứu Patient | Chưa kiểm thử luồng yêu cầu | 04.2–04.4 |
+| 2 | Đặt hoặc hủy lịch khám | Có Appointment, state, capacity và quy tắc ownership | Chưa triển khai API/MVC nghiệp vụ | Chưa kiểm thử luồng yêu cầu | 04.5–04.6 |
+| 3 | Đưa yêu cầu cấp số vào RabbitMQ để xử lý bất đồng bộ | Có Outbox/Inbox và thiết kế message | Chưa có publisher/dispatcher RabbitMQ | Chưa kiểm thử messaging | 04.5, 04.7 |
+| 4 | Queue Worker sinh số và cập nhật trạng thái hàng đợi | Có DailyQueue/QueueTicket và constraint | Worker chưa xử lý message nghiệp vụ | Chưa kiểm thử consumer/idempotency | 04.8 |
+| 5 | Cập nhật lượt đang phục vụ theo bác sĩ/phòng khám | Có state machine và unique filtered index `Serving` | Chưa có command API | Chưa kiểm thử concurrent call-next | 04.10 |
+| 6 | Phát sự kiện khi số thứ tự/lượt phục vụ thay đổi | Có Outbox persistence và thiết kế `QueueChanged` | Chưa có event/publisher RabbitMQ | Chưa kiểm thử redelivery | 04.8, 04.10 |
+| 7 | Notification Service gửi cập nhật bằng SignalR | Có service host/health và thiết kế group auth | Chưa có consumer/Hub nghiệp vụ | Chưa kiểm thử SignalR/reconnect | 04.11 |
+| 8 | Tra cứu lịch hẹn và trạng thái hàng đợi hiện tại | Có model/index và thiết kế snapshot có phân quyền | Chưa có query API nghiệp vụ | Chưa kiểm thử ownership/privacy | 04.6, 04.9, 04.12–04.13 |
+
+Checkpoint 04.1 không đánh dấu yêu cầu nào đã triển khai hoặc đã kiểm thử end-to-end. Mã quản trị/hồ sơ Tuần 2 chỉ là nền tảng liên quan.
+
+## 4. Sáu REST API tối thiểu của Prompt 04.1
+
+| Route bắt buộc | Thiết kế | Triển khai/kiểm thử | Ghi chú |
+|---|---|---|---|
+| `GET /doctors` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | `GET /api/doctors` hiện là quản trị/hồ sơ, không thay thế contract Patient |
+| `GET /doctors/{id}/slots` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Entity `TimeSlot` đã có |
+| `POST /appointments` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Phải ghi outbox trong cùng transaction, không cấp số đồng bộ |
+| `DELETE /appointments/{id}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Phải kiểm tra ownership, hạn hủy và giải phóng chỗ đúng một lần |
+| `GET /appointments/{id}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Cần Role + ownership/scope |
+| `GET /queues/{doctorId}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Cần snapshot, xác thực và bảo vệ dữ liệu cá nhân |
+
+Sáu route này vẫn được giữ trong `docs/api.md` và `docs/roadmap.md`; không dùng các endpoint quản trị Tuần 2 để báo cáo thay thế.
+
+## 5. Chức năng thực tế của Tuần 2
+
+| Phạm vi | Mã/API chính | Kiểm thử |
+|---|---|---|
+| Authentication/Profile | `/api/account/*`, MVC `/account/*` | Unit + API/MVC integration |
+| Dashboard bốn vai trò | `/api/dashboard`, MVC `/dashboard` | Authorization và Web flow |
+| User management | `/api/users`, MVC `/Users` | API, MVC, query/validation/security |
+| Department/Room | `/api/departments`, `/api/rooms`, MVC tương ứng | API, MVC, dependency rules |
+| Doctor/Patient profile | `/api/doctors`, `/api/patients`, MVC tương ứng | API, MVC, ownership/concurrency |
+
+Các endpoint trong bảng này là chức năng quản trị và hồ sơ đã triển khai; chúng không chứng minh hệ thống đặt lịch/hàng đợi đã hoàn tất.
+
+## 6. Điều kiện cập nhật
+
+Khi giảng viên cung cấp đặc tả chi tiết, cần:
+
+1. Lưu đường dẫn/commit/ngày của nguồn chính thức.
+2. Đối chiếu từng yêu cầu với baseline hiện tại.
+3. Sửa nhãn nguồn và khoảng trống; không tự thêm hoặc bỏ yêu cầu.
+4. Cập nhật `requirements.md`, `api.md`, `roadmap.md` và báo cáo nghiệm thu tương ứng.
+
