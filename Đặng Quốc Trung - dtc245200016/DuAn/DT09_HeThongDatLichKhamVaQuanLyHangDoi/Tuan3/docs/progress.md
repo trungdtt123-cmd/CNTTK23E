@@ -1,5 +1,14 @@
 # Nhật ký tiến độ MediQueue
 
+## 2026-12-19 — Prompt 04.3: TimeSlot
+
+- Milestone A: kiểm tra `TimeSlot` hiện có với `Capacity`, `BookedCount`, `IsActive`, `RowVersion`, FK và check constraints. Schema đủ dùng; không tạo/apply Migration.
+- Milestone B: thêm quy đổi giờ Việt Nam sang UTC, thuật toán sinh slot đủ thời lượng, bỏ phần lẻ, bỏ slot quá giờ; Domain quản lý sức chứa và trạng thái.
+- Milestone C/D: API service có preview read-only, generation kiểm tra lại trong transaction `Serializable`, bỏ qua slot giống hệt, trả 409 cho conflict, ghi AuditLog cùng transaction; quản lý capacity bằng rowversion và mở/đóng có kiểm tra nghiệp vụ. Phân quyền Admin/Doctor/Receptionist tại API.
+- Milestone E: typed API client, MVC Controller, danh sách, preview/generation, chi tiết, sức chứa, sidebar theo vai trò, POST antiforgery.
+- Milestone F: unit test thuật toán và Domain, API/MVC integration test dùng fake để kiểm tra route, role, validation và render. SQL Server persistence/concurrency **NOT VERIFIED** vì không có database test cô lập được phép ghi; fake service không chứng minh transaction.
+- Milestone G: restore/build PASS; unit 48/48 PASS; integration 144 PASS, 4 SKIPPED theo cấu hình SQL read-only; format verification PASS; pending EF model changes PASS (không có thay đổi). Chưa chạy HTTPS với tài khoản thật hoặc browser visual QA. Không ghi `MediQueue`, không stage/commit/push.
+
 ## 2026-12-19 — Prompt 04.2: DoctorSchedule
 
 - Milestone A/B: xác nhận model lịch định kỳ `DayOfWeek` và `TimeOnly`, không có ngày cụ thể/rowversion; giữ nguyên schema và migration. Bổ sung Domain update/activate/deactivate, DTO, validation và quy tắc nửa mở.

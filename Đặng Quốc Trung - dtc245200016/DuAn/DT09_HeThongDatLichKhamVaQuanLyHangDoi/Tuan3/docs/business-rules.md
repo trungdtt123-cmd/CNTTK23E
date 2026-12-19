@@ -1,5 +1,13 @@
 # Quy tắc nghiệp vụ
 
+## Khung giờ khám theo ngày (04.3)
+
+- Từ lịch làm việc định kỳ đang hoạt động, Admin sinh slot vào đúng thứ trong khoảng tối đa 30 ngày. Thời lượng hỗ trợ 15/20/30/45/60 phút, mặc định 30 phút; sức chứa từ 1 đến 100, mặc định 1. Đây là cấu hình triển khai ban đầu, không phải yêu cầu cố định của đề tài.
+- Mỗi slot đủ thời lượng nằm trọn trong lịch; phần lẻ cuối buổi bị bỏ qua và hiển thị ở preview. Slot đã qua giờ bắt đầu theo `Asia/Ho_Chi_Minh` không được tạo mới.
+- Sinh lại slot giống hệt giữ nguyên, kể cả khi slot đã đóng. Slot giao nhau hoặc khác cấu hình gây 409 cho cả batch. Preview không ghi dữ liệu; generation kiểm tra lại trong transaction `Serializable`.
+- `BookedCount` là nguồn số chỗ đã đặt; số chỗ còn lại bằng `Capacity - BookedCount`. Admin không sửa `BookedCount` trực tiếp, không giảm `Capacity` dưới số đã đặt và không sửa slot đã bắt đầu.
+- Đóng slot không tự hủy lịch hẹn; nếu đã có bất kỳ Appointment thì trả 409. Mở lại kiểm tra lịch, bác sĩ, chuyên khoa, tài khoản, phòng và xung đột. AuditLog lưu UTC cùng transaction. Chưa triển khai đặt lịch trong 04.3.
+
 ## Lịch làm việc bác sĩ định kỳ (04.2)
 
 Lịch áp dụng theo thứ trong tuần, theo giờ Việt Nam. Khoảng giờ là nửa mở `[StartTime, EndTime)`; hai lịch liền kề hợp lệ. Trên cùng thứ, lịch hoạt động không được chồng giờ cho cùng bác sĩ hoặc cùng phòng. Bác sĩ, tài khoản, chuyên khoa và phòng phải hoạt động. Tạo/sửa/kích hoạt lại kiểm tra điều kiện trong transaction `Serializable`; xung đột trả 409. Lịch đã có bất kỳ TimeSlot liên kết không được sửa hoặc vô hiệu hóa; không xóa cứng, không tự thay đổi Appointment hoặc QueueTicket. AuditLog lưu UTC cùng transaction. Chưa tạo TimeSlot từ lịch định kỳ.

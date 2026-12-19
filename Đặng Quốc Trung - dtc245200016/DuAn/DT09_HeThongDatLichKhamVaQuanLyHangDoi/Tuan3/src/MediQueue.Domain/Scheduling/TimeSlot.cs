@@ -73,6 +73,19 @@ public sealed class TimeSlot
 
     public ICollection<Appointment> Appointments { get; } = new List<Appointment>();
 
+    public int RemainingCapacity => Capacity - BookedCount;
+
+    public void SetCapacity(int capacity)
+    {
+        if (capacity <= 0 || capacity < BookedCount)
+            throw new DomainRuleException("Capacity must be positive and at least the booked count.");
+        Capacity = capacity;
+    }
+
+    public void Open() => IsActive = true;
+
+    public void Close() => IsActive = false;
+
     public void ReservePlace()
     {
         if (!IsActive)

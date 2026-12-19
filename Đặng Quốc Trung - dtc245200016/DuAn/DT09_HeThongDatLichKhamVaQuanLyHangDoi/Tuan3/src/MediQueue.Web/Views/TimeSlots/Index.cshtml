@@ -1,0 +1,42 @@
+@model MediQueue.Web.Models.ViewModels.Scheduling.TimeSlotsIndexViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = Model.IsMine ? "Khung giờ khám của tôi" : "Khung giờ khám";
+    var data = Model.Results;
+    string local(DateTimeOffset value) => value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm");
+}
+<div class="dashboard-page catalog-page">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám theo ngày</span><h1>@ViewData["Title"]</h1><p>Xem thời gian khám, sức chứa và số chỗ còn lại.</p></div>
+        @if (Model.IsAdmin) { <a class="btn btn-primary" asp-action="Generate">Sinh khung giờ</a> }
+    </header>
+    <section class="catalog-stats" aria-label="Thống kê khung giờ"><article><span>Tổng khung giờ</span><strong>@data.Summary.Total</strong></article><article class="is-success"><span>Đang mở</span><strong>@data.Summary.Open</strong></article><article class="is-muted"><span>Đã đóng</span><strong>@data.Summary.Closed</strong></article><article><span>Đã đầy</span><strong>@data.Summary.Full</strong></article></section>
+    <section class="catalog-panel">
+        <form method="get" asp-action="@(Model.IsMine ? "Me" : "Index")" class="catalog-filter" role="search">
+            @if (!Model.IsMine) {
+                <input name="search" value="@Model.Query.Search" placeholder="Tên bác sĩ hoặc mã phòng" aria-label="Tìm kiếm" />
+                <select name="departmentId" aria-label="Chuyên khoa"><option value="">Mọi chuyên khoa</option>@foreach(var o in Model.Options.Departments){<option value="@o.Id" selected="@(Model.Query.DepartmentId == o.Id)">@o.Label</option>}</select>
+                <select name="doctorId" aria-label="Bác sĩ"><option value="">Mọi bác sĩ</option>@foreach(var o in Model.Options.Doctors){<option value="@o.Id" selected="@(Model.Query.DoctorId == o.Id)">@o.Label</option>}</select>
+                <select name="roomId" aria-label="Phòng khám"><option value="">Mọi phòng</option>@foreach(var o in Model.Options.Rooms){<option value="@o.Id" selected="@(Model.Query.RoomId == o.Id)">@o.Label</option>}</select>
+            }
+            <label>Từ ngày <input type="date" name="from" value="@Model.Query.From?.ToString("yyyy-MM-dd")" /></label>
+            <label>Đến ngày <input type="date" name="to" value="@Model.Query.To?.ToString("yyyy-MM-dd")" /></label>
+            <select name="status" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="open" selected="@(Model.Query.Status == "open")">Đang mở</option><option value="closed" selected="@(Model.Query.Status == "closed")">Đã đóng</option></select>
+            <select name="availability" aria-label="Số chỗ"><option value="">Mọi mức chỗ</option><option value="available" selected="@(Model.Query.Availability == "available")">Còn chỗ</option><option value="full" selected="@(Model.Query.Availability == "full")">Đã đầy</option></select>
+            <select name="pageSize" aria-label="Số dòng"><option value="10" selected="@(Model.Query.PageSize == 10)">10 / trang</option><option value="20" selected="@(Model.Query.PageSize == 20)">20 / trang</option><option value="50" selected="@(Model.Query.PageSize == 50)">50 / trang</option></select>
+            <button class="btn btn-secondary" type="submit">Áp dụng</button><a class="btn btn-ghost" asp-action="@(Model.IsMine ? "Me" : "Index")">Đặt lại</a>
+        </form>
+        @if (data.Items.Count == 0) { <div class="catalog-empty"><h2>Chưa có khung giờ phù hợp</h2><p>Hãy thay đổi bộ lọc hoặc chọn khoảng ngày khác.</p></div> }
+        else {
+            <div class="catalog-table-wrap"><table class="catalog-table"><thead><tr><th>Ngày và giờ</th><th>Bác sĩ</th><th>Chuyên khoa</th><th>Phòng khám</th><th>Đã đặt / sức chứa</th><th>Còn lại</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+            @foreach (var item in data.Items) {
+                <tr><td data-label="Ngày và giờ"><strong>@local(item.StartAtUtc)</strong><br />đến @item.EndAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</td><td data-label="Bác sĩ">@item.DoctorName</td><td data-label="Chuyên khoa">@item.DepartmentName</td><td data-label="Phòng khám">@item.RoomCode</td><td data-label="Đã đặt / sức chứa">@item.BookedCount / @item.Capacity</td><td data-label="Còn lại">@item.RemainingCapacity</td><td data-label="Trạng thái"><span class="status-badge @(item.IsActive ? "is-active" : "is-inactive")">@(item.IsActive ? "Đang mở" : "Đã đóng")</span></td><td class="catalog-actions">@if(!Model.IsMine){<a asp-action="Details" asp-route-id="@item.Id" class="btn btn-ghost btn-sm">Chi tiết</a>}</td></tr>
+            }
+            </tbody></table></div>
+            <nav class="catalog-pagination" aria-label="Phân trang"><span>Hiển thị @data.Items.Count / @data.TotalCount khung giờ</span><div>
+                @if (data.Page > 1) { <a asp-action="@(Model.IsMine ? "Me" : "Index")" asp-all-route-data='@(new Dictionary<string,string> { ["page"]=(data.Page-1).ToString(), ["pageSize"]=Model.Query.PageSize.ToString(), ["from"]=Model.Query.From?.ToString("yyyy-MM-dd")??"", ["to"]=Model.Query.To?.ToString("yyyy-MM-dd")??"", ["status"]=Model.Query.Status??"", ["availability"]=Model.Query.Availability??"", ["search"]=Model.Query.Search??"", ["doctorId"]=Model.Query.DoctorId?.ToString()??"", ["departmentId"]=Model.Query.DepartmentId?.ToString()??"", ["roomId"]=Model.Query.RoomId?.ToString()??"" })'>Trước</a> }
+                <strong>Trang @data.Page / @Math.Max(data.TotalPages,1)</strong>
+                @if (data.Page < data.TotalPages) { <a asp-action="@(Model.IsMine ? "Me" : "Index")" asp-all-route-data='@(new Dictionary<string,string> { ["page"]=(data.Page+1).ToString(), ["pageSize"]=Model.Query.PageSize.ToString(), ["from"]=Model.Query.From?.ToString("yyyy-MM-dd")??"", ["to"]=Model.Query.To?.ToString("yyyy-MM-dd")??"", ["status"]=Model.Query.Status??"", ["availability"]=Model.Query.Availability??"", ["search"]=Model.Query.Search??"", ["doctorId"]=Model.Query.DoctorId?.ToString()??"", ["departmentId"]=Model.Query.DepartmentId?.ToString()??"", ["roomId"]=Model.Query.RoomId?.ToString()??"" })'>Sau</a> }
+            </div></nav>
+        }
+    </section>
+</div>

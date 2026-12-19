@@ -34,7 +34,7 @@ Ký hiệu trạng thái:
 
 | # | Yêu cầu bắt buộc Prompt 04.1 | Thiết kế/nền tảng | Triển khai | Kiểm thử thực tế | Giai đoạn |
 |---|---|---|---|---|---|
-| 1 | Tra cứu bác sĩ hoặc phòng khám và khung giờ còn chỗ | Có Doctor/Department/Room/TimeSlot; 04.2 quản lý lịch định kỳ cho Admin/Doctor/Receptionist | Chưa triển khai contract tra cứu slot còn chỗ cho Patient | Chưa kiểm thử luồng yêu cầu end-to-end | 04.3–04.4 |
+| 1 | Tra cứu bác sĩ hoặc phòng khám và khung giờ còn chỗ | Có Doctor/Department/Room/TimeSlot; 04.2 quản lý lịch định kỳ, 04.3 sinh và quản lý slot theo ngày | Chưa triển khai contract tra cứu slot còn chỗ cho Patient | Chưa kiểm thử luồng yêu cầu end-to-end | 04.4 |
 | 2 | Đặt hoặc hủy lịch khám | Có Appointment, state, capacity và quy tắc ownership | Chưa triển khai API/MVC nghiệp vụ | Chưa kiểm thử luồng yêu cầu | 04.5–04.6 |
 | 3 | Đưa yêu cầu cấp số vào RabbitMQ để xử lý bất đồng bộ | Có Outbox/Inbox và thiết kế message | Chưa có publisher/dispatcher RabbitMQ | Chưa kiểm thử messaging | 04.5, 04.7 |
 | 4 | Queue Worker sinh số và cập nhật trạng thái hàng đợi | Có DailyQueue/QueueTicket và constraint | Worker chưa xử lý message nghiệp vụ | Chưa kiểm thử consumer/idempotency | 04.8 |

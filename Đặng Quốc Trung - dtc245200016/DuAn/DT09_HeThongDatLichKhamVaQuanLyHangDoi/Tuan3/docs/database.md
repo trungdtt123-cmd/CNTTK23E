@@ -193,7 +193,7 @@ Các bảng Identity còn lại: `AspNetRoles`, `AspNetRoleClaims`, `AspNetUserC
 | `Doctors` | `Id`, `UserId`, `DepartmentId`, `DisplayName`, `IsActive`, `RowVersion` | Không | Hồ sơ Doctor và chuyên khoa bắt buộc |
 | `Rooms` | `Id`, `Code`, `Name`, `Location`, `IsActive` | `Location` | Phòng khám trong một cơ sở |
 | `DoctorSchedules` | `DoctorId`, `RoomId`, `DayOfWeek`, `StartTime`, `EndTime`, `IsActive` | Không | Quy tắc lịch định kỳ; 04.2 tái sử dụng schema, không tạo Migration |
-| `TimeSlots` | `DoctorScheduleId`, `DoctorId`, `RoomId`, `StartAtUtc`, `EndAtUtc`, `Capacity`, `BookedCount`, `IsActive`, `RowVersion` | Không | Slot cụ thể và sức chứa |
+| `TimeSlots` | `DoctorScheduleId`, `DoctorId`, `RoomId`, `StartAtUtc`, `EndAtUtc`, `Capacity`, `BookedCount`, `IsActive`, `RowVersion` | Không | Slot cụ thể và sức chứa; 04.3 tái sử dụng schema, không tạo Migration |
 | `Appointments` | `TimeSlotId`, `PatientId`, `CreatedByUserId`, `Status`, các timestamp trạng thái, check-in, `RowVersion` | Check-in/hủy/NoShow/lý do tùy trạng thái | Lịch đã giữ chỗ; nguồn trạng thái lịch |
 | `DailyQueues` | `DoctorId`, `ServiceDate`, `LastIssuedNumber`, `CurrentTicketId`, `Version`, `RowVersion` | `CurrentTicketId` | Counter chỉ tăng và version queue Doctor/ngày |
 | `QueueTickets` | `DailyQueueId`, `DoctorId`, `ServiceDate`, `AppointmentId`, `QueueNumber`, `Status`, timestamp, `RowVersion` | Timestamp theo trạng thái | Số thứ tự bất đồng bộ; nguồn trạng thái ticket |

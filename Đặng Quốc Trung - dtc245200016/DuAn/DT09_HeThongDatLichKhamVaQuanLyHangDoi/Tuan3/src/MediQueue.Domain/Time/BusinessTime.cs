@@ -14,6 +14,18 @@ public static class BusinessTime
         return DateOnly.FromDateTime(vietnamTime.DateTime);
     }
 
+    public static DateTimeOffset ToUtc(DateOnly date, TimeOnly time)
+    {
+        DateTime local = DateTime.SpecifyKind(date.ToDateTime(time), DateTimeKind.Unspecified);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, VietnamTimeZone), TimeSpan.Zero);
+    }
+
+    public static (DateOnly Date, TimeOnly Time) ToVietnam(DateTimeOffset instant)
+    {
+        DateTimeOffset local = TimeZoneInfo.ConvertTime(instant, VietnamTimeZone);
+        return (DateOnly.FromDateTime(local.DateTime), TimeOnly.FromDateTime(local.DateTime));
+    }
+
     private static TimeZoneInfo ResolveVietnamTimeZone()
     {
         foreach (string id in new[] { IanaTimeZoneId, WindowsTimeZoneId })

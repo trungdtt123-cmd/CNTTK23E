@@ -39,6 +39,12 @@ JWT `Admin` được gọi `GET/POST /api/doctor-schedules`, `GET/PUT /api/docto
 
 Lịch định kỳ dùng `DayOfWeek`, `StartTime`, `EndTime`; không có ngày cụ thể. API trả 201 khi tạo, 200 khi đọc/sửa, 204 khi đổi trạng thái, 400 cho dữ liệu sai, 401/403 theo xác thực/phân quyền, 404 khi không tồn tại, 409 khi chồng lấn hoặc có khung giờ liên kết. Không có DELETE. Web gửi command bằng POST có antiforgery và giữ JWT phía server.
 
+### TimeSlot
+
+`GET /api/time-slots` và `/{id}` dành cho Admin/Receptionist; `GET /me` dành riêng cho Doctor và lấy DoctorId từ JWT. Admin được `POST /preview`, `POST /generate`, `PUT /{id}/capacity`, `POST /{id}/open|close`. `GET /options` cung cấp bộ lọc và lịch làm việc đang hoạt động cho Admin/Receptionist. Patient/anonymous không được truy cập module quản trị. Không có DELETE và chưa có `GET /doctors/{id}/slots` cho Patient.
+
+Request generation gồm `doctorScheduleId`, `from`, `to`, `durationMinutes`, `capacity`. Preview trả số slot mới, đã tồn tại, xung đột, đã qua, phần phút lẻ và tổng sức chứa mới. Generation trả số đã tạo/bỏ qua, kiểm tra lại trong transaction. List lọc Doctor/Department/Room/ngày/trạng thái/số chỗ, phân trang 10/20/50. API trả 200/204 khi thành công, 400/401/403/404/409 tương ứng lỗi dữ liệu, xác thực, quyền, tài nguyên hoặc xung đột. MVC giữ JWT phía server và dùng POST antiforgery.
+
 Web không proxy JWT ra browser. `AccountApiClient` và `DashboardApiClient` tạo request riêng, gắn Bearer theo session phía server, đặt timeout 15 giây, hỗ trợ cancellation và ánh xạ lỗi API thành kết quả có kiểu. Không có retry tự động.
 
 ### 2.2 Dashboard API đã triển khai

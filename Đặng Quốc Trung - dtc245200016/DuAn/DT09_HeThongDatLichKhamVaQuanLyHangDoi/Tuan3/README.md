@@ -19,7 +19,7 @@ Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `ori
 - Tìm kiếm, lọc, sắp xếp, phân trang, validation, audit và kiểm soát cập nhật đồng thời ở các module đã triển khai.
 - Giao diện MVC responsive, có trạng thái loading/empty/error và hỗ trợ reduced motion.
 
-Lịch làm việc định kỳ đã có trong 04.2. Khung giờ khám, đặt/hủy lịch, RabbitMQ, Queue Worker và SignalR chưa triển khai. Kế hoạch chi tiết được ghi tại [docs/week03-plan.md](docs/week03-plan.md) và [docs/roadmap.md](docs/roadmap.md).
+Lịch làm việc định kỳ đã có trong 04.2; 04.3 bổ sung preview và sinh khung giờ khám theo ngày, quản lý sức chứa và mở/đóng slot. Đặt/hủy lịch, RabbitMQ, Queue Worker và SignalR chưa triển khai. API tra cứu slot dành cho Patient thuộc 04.4. Kế hoạch chi tiết tại [docs/week03-plan.md](docs/week03-plan.md).
 
 ## Công nghệ và kiến trúc
 

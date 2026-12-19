@@ -12,6 +12,7 @@
     bool isDoctors = controller.Equals("Doctors", StringComparison.OrdinalIgnoreCase);
     bool isPatients = controller.Equals("Patients", StringComparison.OrdinalIgnoreCase);
     bool isSchedules = controller.Equals("DoctorSchedules", StringComparison.OrdinalIgnoreCase);
+    bool isTimeSlots = controller.Equals("TimeSlots", StringComparison.OrdinalIgnoreCase);
 }
 <aside class="dashboard-sidebar" id="dashboard-sidebar" data-sidebar aria-label="Điều hướng không gian làm việc">
     <div class="sidebar-brand-row"><a class="sidebar-brand" asp-controller="Dashboard" asp-action="Index" aria-label="MediQueue - Tổng quan"><img src="~/images/logo-mark.svg" alt="" width="38" height="38" /><span class="sidebar-label">Medi<span>Queue</span></span></a><button class="sidebar-close" type="button" data-sidebar-close aria-label="Đóng menu"><svg aria-hidden="true"><use href="/images/icons.svg#close"></use></svg></button></div>
@@ -28,17 +29,20 @@
             <a class="sidebar-link @(isDepartments ? "active" : null)" asp-controller="Departments" asp-action="Index" aria-current="@(isDepartments ? "page" : null)" title="Quản lý chuyên khoa"><svg aria-hidden="true"><use href="/images/icons.svg#building"></use></svg><span class="sidebar-label">Quản lý chuyên khoa</span></a>
             <a class="sidebar-link @(isRooms ? "active" : null)" asp-controller="Rooms" asp-action="Index" aria-current="@(isRooms ? "page" : null)" title="Quản lý phòng khám"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Quản lý phòng khám</span></a>
             <a class="sidebar-link @(isSchedules ? "active" : null)" asp-controller="DoctorSchedules" asp-action="Index" aria-current="@(isSchedules ? "page" : null)" title="Lịch làm việc"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Lịch làm việc</span></a>
+            <a class="sidebar-link @(isTimeSlots ? "active" : null)" asp-controller="TimeSlots" asp-action="Index" aria-current="@(isTimeSlots ? "page" : null)" title="Khung giờ khám"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Khung giờ khám</span></a>
         }
         @if (role == "Doctor")
         {
             <span class="sidebar-section-label sidebar-label">Chuyên môn</span>
             <a class="sidebar-link @(isDoctors ? "active" : null)" asp-controller="Doctors" asp-action="Profile" aria-current="@(isDoctors ? "page" : null)" title="Hồ sơ chuyên môn"><svg aria-hidden="true"><use href="/images/icons.svg#stethoscope"></use></svg><span class="sidebar-label">Hồ sơ chuyên môn</span></a>
             <a class="sidebar-link @(isSchedules ? "active" : null)" asp-controller="DoctorSchedules" asp-action="Me" aria-current="@(isSchedules ? "page" : null)" title="Lịch làm việc của tôi"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Lịch làm việc của tôi</span></a>
+            <a class="sidebar-link @(isTimeSlots ? "active" : null)" asp-controller="TimeSlots" asp-action="Me" aria-current="@(isTimeSlots ? "page" : null)" title="Khung giờ khám của tôi"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Khung giờ khám của tôi</span></a>
         }
         @if (role == "Receptionist")
         {
             <span class="sidebar-section-label sidebar-label">Tra cứu</span>
             <a class="sidebar-link @(isSchedules ? "active" : null)" asp-controller="DoctorSchedules" asp-action="Index" aria-current="@(isSchedules ? "page" : null)" title="Lịch làm việc"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Lịch làm việc</span></a>
+            <a class="sidebar-link @(isTimeSlots ? "active" : null)" asp-controller="TimeSlots" asp-action="Index" aria-current="@(isTimeSlots ? "page" : null)" title="Khung giờ khám"><svg aria-hidden="true"><use href="/images/icons.svg#hospital"></use></svg><span class="sidebar-label">Khung giờ khám</span></a>
         }
         <span class="sidebar-section-label sidebar-label">Tài khoản</span>
         <a class="sidebar-link @(isProfile ? "active" : null)" asp-controller="Account" asp-action="Profile" aria-current="@(isProfile ? "page" : null)" title="Hồ sơ cá nhân"><svg aria-hidden="true"><use href="/images/icons.svg#user"></use></svg><span class="sidebar-label">Hồ sơ cá nhân</span></a>
