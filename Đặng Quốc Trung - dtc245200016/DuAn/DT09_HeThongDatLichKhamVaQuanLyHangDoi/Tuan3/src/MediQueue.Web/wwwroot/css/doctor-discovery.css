@@ -23,4 +23,15 @@
 .slot-card-unavailable { background: #f8fafc; }
 .discovery-empty { padding: 3rem 1.5rem; text-align: center; color: #526e81; }
 .discovery-empty h2 { color: #244960; font-size: 1.25rem; }
+.booking-panel { max-width: 760px; }
+.booking-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; margin: 0 0 1.5rem; }
+.booking-details > div { padding: .9rem 1rem; background: #f6fafc; border-radius: 14px; }
+.booking-details dt { color: #627c8c; font-size: .88rem; margin-bottom: .3rem; }
+.booking-details dd { color: #173b55; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.booking-note { color: #526e81; }
+.booking-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.booking-actions .btn { min-width: 160px; }
+.booking-actions .btn:focus-visible { outline: 3px solid rgba(31, 139, 163, .35); outline-offset: 2px; }
+.booking-actions .btn:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 640px) { .booking-details { grid-template-columns: 1fr; } .booking-actions .btn { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .doctor-card, .slot-card { transition: none; } .doctor-card:hover, .slot-card:hover { transform: none; } }

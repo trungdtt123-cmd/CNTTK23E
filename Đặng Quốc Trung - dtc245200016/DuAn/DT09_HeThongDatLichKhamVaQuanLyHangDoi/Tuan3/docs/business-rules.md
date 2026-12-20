@@ -184,3 +184,11 @@ stateDiagram-v2
 - Chỉ hủy trước `Slot.StartAt` khi chưa phục vụ; v1 không gọi lại `NoShow`.
 - Queue yêu cầu đăng nhập và không công khai dữ liệu Patient khác.
 - Một cơ sở y tế, mỗi Doctor thuộc đúng một Department (chuyên khoa).
+## Triển khai đặt lịch Patient trong 04.5
+
+- `POST /appointments` chỉ nhận `timeSlotId` và header `Idempotency-Key` UUID; Patient được xác định từ JWT, tài khoản và hồ sơ đang hoạt động. Chưa lưu lý do khám vì entity hiện tại không có trường tương ứng.
+- Slot phải đang mở, chưa bắt đầu, còn chỗ, nằm trong DoctorSchedule đúng thứ/ngày/giờ, Doctor/Department/Room/tài khoản Doctor còn hoạt động.
+- Lịch chiếm thời gian là `PendingNumber`, `Waiting`, `Serving`. Kiểm tra chồng lấn trên khoảng nửa mở `[start,end)` cho mọi Doctor của cùng Patient; lịch liền kề hợp lệ. `Cancelled`, `Completed`, `NoShow` không giữ một khoảng đặt lịch đang hoạt động.
+- `TimeSlot.BookedCount` là nguồn sức chứa đã đặt; tăng đúng một lần cùng Appointment. Transaction `Serializable` và `rowversion` bảo vệ các thao tác cạnh tranh. Mọi quyết định đặt lịch được kiểm tra lại trong transaction.
+- Appointment mới là `PendingNumber`, không có QueueTicket/QueueNumber. Outbox `TicketIssuanceRequested` chưa publish được ghi trong cùng transaction với Appointment, IdempotencyRequest và AuditLog. Worker cấp số thuộc 04.8.
+- Cùng user/key/payload trả lại cùng Appointment; cùng user/key/payload khác trả `409`. Bất kỳ yêu cầu bị lỗi không ghi bản idempotency success.

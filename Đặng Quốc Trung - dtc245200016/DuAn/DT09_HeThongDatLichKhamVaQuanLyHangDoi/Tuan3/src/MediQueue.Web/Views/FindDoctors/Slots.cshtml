@@ -21,6 +21,7 @@
                 <p>@slot.RoomName</p>
                 <p>Đã đặt @slot.BookedCount / @slot.Capacity · Còn @slot.RemainingCapacity chỗ</p>
                 <span class="status-badge @(slot.IsAvailable ? "is-active" : "is-inactive")">@(slot.IsAvailable ? "Còn chỗ" : "Không khả dụng")</span>
+                @if (slot.IsAvailable) { <a asp-controller="Appointments" asp-action="Confirm" asp-route-slotId="@slot.TimeSlotId" class="btn btn-primary">Đặt lịch khám</a> }
                 @if(slot.HasCapacityInvariantViolation){<p class="text-danger">Dữ liệu sức chứa cần được kiểm tra.</p>}
             </article>
         }

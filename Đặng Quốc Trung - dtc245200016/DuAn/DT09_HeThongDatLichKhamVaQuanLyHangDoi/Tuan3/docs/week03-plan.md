@@ -21,7 +21,8 @@ Các giới hạn xuyên suốt:
 | 04.2 | Quản lý lịch làm việc bác sĩ theo thứ trong tuần | Đã có Domain/DTO/service/API/MVC, kiểm thử unit và API giả lập; SQL Server concurrency và visual QA chưa xác minh |
 | 04.3 | Khung giờ khám theo ngày, preview, sinh tự động và sức chứa | Có Domain/DTO/service/API/MVC và kiểm thử không ghi database chính; SQL Server concurrency và visual QA chưa xác minh |
 | 04.4 | Patient tìm bác sĩ và slot còn chỗ | Hai route bắt buộc, MVC, DTO và test route/UI đã có; SQL Server read-only và browser visual QA chưa xác minh |
-| 04.5–04.14 | Các module nghiệp vụ tiếp theo | Chưa bắt đầu |
+| 04.5 | Patient đặt lịch, giữ chỗ, idempotency và outbox | Có mã API/MVC và test route giả; SQL Server transaction/concurrency chưa xác minh |
+| 04.6–04.14 | Các module nghiệp vụ tiếp theo | Chưa bắt đầu |
 
 ## 3. Các lát cắt triển khai
 

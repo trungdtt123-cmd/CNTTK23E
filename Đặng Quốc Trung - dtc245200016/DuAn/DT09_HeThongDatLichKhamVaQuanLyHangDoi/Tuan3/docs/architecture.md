@@ -123,7 +123,7 @@ Phụ thuộc source code dự kiến đi một chiều: `Domain` không phụ t
 ### 4.2 Ranh giới xác thực dự kiến cho Tuần 2
 
 - Browser chỉ giao tiếp với MVC bằng cookie phiên `HttpOnly`, `Secure`, `SameSite` và antiforgery; không nhận JWT.
-- MVC gọi Appointment API qua typed `IAccountApiClient`, `IDashboardApiClient`, `IUsersApiClient`, `ICatalogApiClient` và `IProfilesApiClient` từ `IHttpClientFactory`. JWT Access Token được giữ trong singleton `IAuthenticationSessionStore` in-memory và chỉ được gắn vào từng `HttpRequestMessage` server-to-server.
+- MVC gọi Appointment API qua các typed client theo nghiệp vụ, gồm `IAccountApiClient`, `IDashboardApiClient`, `IUsersApiClient`, `ICatalogApiClient`, `IProfilesApiClient`, `IDoctorDiscoveryApiClient` và `IAppointmentBookingApiClient` từ `IHttpClientFactory`. JWT Access Token được giữ trong singleton `IAuthenticationSessionStore` in-memory và chỉ được gắn vào từng `HttpRequestMessage` server-to-server.
 - API dùng Identity, JWT Bearer, policy và resource authorization. Role do client gửi không có giá trị tin cậy.
 - Cookie hết hạn không muộn hơn JWT; logout/khóa tài khoản/đổi quyền cần xóa hoặc thu hồi phiên. V1 không có Refresh Token.
 - Backend Identity/JWT đã triển khai trong Prompt 03.2; MVC Cookie, token store phía server và Account UI đã triển khai trong Prompt 03.3.1; Dashboard API/MVC read-only và workspace theo Role đã triển khai trong Prompt 03.4.
@@ -162,6 +162,8 @@ Cookie không chứa JWT. In-memory store cố ý giới hạn một Web instanc
 - Migration `20261117142359_InitialCreate` đã được review, áp dụng và xác minh trên `MediQueue` ngày 18/11/2026. Dịch vụ vẫn không tự migrate khi khởi động.
 
 ## 5. Luồng đặt lịch và cấp số
+
+Checkpoint 04.5: Web MVC dùng `IAppointmentBookingApiClient` gọi `POST /appointments` với JWT chỉ ở server. API dùng `AppointmentBookingService` và một transaction SQL Server `Serializable` để xác thực Patient/slot, kiểm tra overlap, tăng `BookedCount` trên TimeSlot có `rowversion`, rồi lưu Appointment `PendingNumber`, IdempotencyRequest, OutboxMessage và AuditLog. API chưa publish RabbitMQ hoặc cấp QueueNumber. Cơ chế này đã được review ở mã và test route giả; SQL Server concurrency trên database test cô lập vẫn **NOT VERIFIED**.
 
 ```mermaid
 sequenceDiagram

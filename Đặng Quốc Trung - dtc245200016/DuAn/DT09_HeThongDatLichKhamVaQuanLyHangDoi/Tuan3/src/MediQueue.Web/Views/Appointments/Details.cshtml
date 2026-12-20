@@ -1,0 +1,22 @@
+@model MediQueue.Web.Models.ViewModels.Appointments.AppointmentSuccessViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Lịch khám của tôi";
+    var item = Model.Appointment;
+}
+<div class="dashboard-page discovery-page">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám của tôi</span><h1>Đặt lịch khám thành công</h1><p>Thông tin lịch hẹn của bạn đã được ghi nhận.</p></div></header>
+    <section class="discovery-panel booking-panel">
+        <dl class="booking-details">
+            <div><dt>Mã lịch hẹn</dt><dd>@item.AppointmentId</dd></div>
+            <div><dt>Bác sĩ</dt><dd>@item.DoctorName</dd></div>
+            <div><dt>Chuyên khoa</dt><dd>@item.DepartmentName</dd></div>
+            <div><dt>Phòng khám</dt><dd>@item.RoomName</dd></div>
+            <div><dt>Ngày khám</dt><dd>@item.AppointmentDate.ToString("dd/MM/yyyy")</dd></div>
+            <div><dt>Giờ khám</dt><dd>@item.StartTime.ToString("HH:mm") – @item.EndTime.ToString("HH:mm")</dd></div>
+            <div><dt>Trạng thái</dt><dd>@(item.Status == "PendingNumber" ? "Đang chờ cấp số thứ tự" : item.Status == "Waiting" ? "Đang chờ khám" : item.Status)</dd></div>
+            @if (item.QueueNumber.HasValue) { <div><dt>Số thứ tự</dt><dd>@item.QueueNumber.Value.ToString("D3")</dd></div> }
+        </dl>
+        <a asp-controller="FindDoctors" asp-action="Index" class="btn btn-primary">Tìm bác sĩ khác</a>
+    </section>
+</div>

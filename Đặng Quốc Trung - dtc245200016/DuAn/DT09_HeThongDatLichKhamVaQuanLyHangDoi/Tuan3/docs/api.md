@@ -185,77 +185,73 @@ Authorization: Bearer <token>
 Idempotency-Key: 86a1eb80-9d18-432d-b11c-b99bd99f2cf8
 ```
 
-Patient request:
+Patient request (04.5):
 
 ```json
 {
-  "slotId": "1e9b31c5-6975-4298-ac44-f1e30ff03d40",
-  "reason": "Nội dung giả lập, không phải dữ liệu y tế thật"
+  "timeSlotId": "1e9b31c5-6975-4298-ac44-f1e30ff03d40"
 }
 ```
 
-Receptionist request hỗ trợ:
-
-```json
-{
-  "slotId": "1e9b31c5-6975-4298-ac44-f1e30ff03d40",
-  "patientId": "943aa22d-2ba3-497f-b57f-d9157136379c"
-}
-```
+04.5 chỉ cho Role `Patient` đặt lịch cho chính mình. API lấy `PatientId` từ tài khoản đã xác thực; không nhận `patientId`, `reason`, `capacity`, `status` hoặc số thứ tự từ client. Entity hiện tại chưa có trường lý do khám. Receptionist đặt hộ thuộc giai đoạn sau.
 
 Response `201 Created`, header `Location: /appointments/{id}`:
 
 ```json
 {
-  "id": "eb84dc9d-38c4-40aa-92d3-2587f1b05c86",
+  "appointmentId": "eb84dc9d-38c4-40aa-92d3-2587f1b05c86",
+  "doctorId": "41879991-b095-414a-a959-c42b7b388a34",
+  "doctorName": "Bác sĩ minh họa",
+  "departmentName": "Nội khoa",
+  "roomName": "Phòng A",
+  "timeSlotId": "1e9b31c5-6975-4298-ac44-f1e30ff03d40",
+  "appointmentDate": "2026-11-20",
+  "startTime": "08:00:00",
+  "endTime": "08:30:00",
   "status": "PendingNumber",
-  "slotId": "1e9b31c5-6975-4298-ac44-f1e30ff03d40",
-  "queue": {
-    "status": "PendingIssuance",
-    "ticketId": null,
-    "queueNumber": null
-  },
-  "createdAtUtc": "2026-11-17T08:00:00Z"
+  "queueNumber": null
 }
 ```
 
 | Mã | Khi nào |
 |---|---|
 | `201` | Appointment và outbox đã commit |
-| `400` | Payload/slot quá khứ không hợp lệ |
+| `400` | Payload hoặc `Idempotency-Key` không hợp lệ; key phải là UUID dạng chuẩn, khác rỗng |
 | `401/403` | Chưa đăng nhập/sai Role hoặc scope |
-| `404` | Slot/Patient hỗ trợ không tồn tại trong scope |
+| `404` | TimeSlot không tồn tại |
 | `409` | Hết chỗ, trùng giờ, key khác payload hoặc concurrency conflict |
 
-Việc trả `201` không có nghĩa QueueTicket đã được cấp. Appointment đang `PendingNumber`; Queue Worker xử lý ngay qua RabbitMQ và chuyển sang `Waiting`. Check-in không tham gia luồng cấp số.
+Lỗi đặt lịch dùng `ProblemDetails.type` ổn định dạng `urn:mediqueue:problem:<code>`; ví dụ `slot-unavailable`, `appointment-overlap`, `idempotency-conflict`, `booking-concurrency-conflict`.
+
+Lần gửi lại cùng user/key/payload trả cùng lịch hẹn với `201`, không giữ chỗ hay tạo outbox lần nữa; cùng key nhưng payload khác trả `409`. Transaction `Serializable` bao trùm kiểm tra Patient/slot/chồng giờ, tăng `BookedCount`, tạo Appointment `PendingNumber`, Outbox `TicketIssuanceRequested`, IdempotencyRequest và AuditLog. `rowversion` của TimeSlot giúp phát hiện thay đổi đồng thời. Khi lỗi, transaction rollback; không retry mù với key mới.
+
+Outbox chỉ ghi message chưa publish, payload gồm `MessageId`, `AppointmentId`, `DoctorId`, `ServiceDate`, `OccurredAtUtc`, `CorrelationId`, `Version`. 04.5 chưa có dispatcher RabbitMQ hoặc Queue Worker cấp số. Việc trả `201` không có nghĩa QueueTicket đã được cấp. Check-in không tham gia luồng cấp số.
+
+### `GET /appointments/preview/{slotId}`
+
+API phụ trợ màn xác nhận: Patient-only, trả tên Patient, liên hệ, bác sĩ, chuyên khoa, phòng, ngày/giờ và số chỗ còn lại tại thời điểm đọc. Kết quả là snapshot; POST luôn kiểm tra lại trong transaction. Trả `401/403/404/409` theo tình huống.
 
 ### `GET /appointments/{id}`
 
 ```json
 {
-  "id": "eb84dc9d-38c4-40aa-92d3-2587f1b05c86",
-  "status": "Waiting",
-  "doctor": {
-    "id": "41879991-b095-414a-a959-c42b7b388a34",
-    "displayName": "Bác sĩ minh họa"
-  },
-  "slot": {
-    "startAt": "2026-11-20T08:00:00+07:00",
-    "endAt": "2026-11-20T08:30:00+07:00",
-    "roomName": "Phòng A"
-  },
-  "queue": {
-    "ticketId": "70be2230-4edc-40db-bbe6-48588070dc7d",
-    "queueNumber": 5,
-    "status": "Waiting"
-  },
-  "updatedAtUtc": "2026-11-17T08:00:02Z"
+  "appointmentId": "eb84dc9d-38c4-40aa-92d3-2587f1b05c86",
+  "doctorId": "41879991-b095-414a-a959-c42b7b388a34",
+  "doctorName": "Bác sĩ minh họa",
+  "departmentName": "Nội khoa",
+  "roomName": "Phòng A",
+  "timeSlotId": "1e9b31c5-6975-4298-ac44-f1e30ff03d40",
+  "appointmentDate": "2026-11-20",
+  "startTime": "08:00:00",
+  "endTime": "08:30:00",
+  "status": "PendingNumber",
+  "queueNumber": null
 }
 ```
 
-Response `200`, `401/403`, `404`. **Đề xuất bảo mật:** với tài nguyên ngoài ownership, trả `404` để hạn chế dò ID.
+Response `200`, `401/403`, `404`. 04.5 chỉ cho Patient xem lịch của chính mình; tài nguyên không thuộc ownership trả `404`. Đây là GET tối thiểu cho màn xác nhận, chưa thay thế module quản lý lịch 04.6.
 
-### `DELETE /appointments/{id}`
+### `DELETE /appointments/{id}` — dự kiến 04.6, chưa triển khai
 
 Body không bắt buộc; nếu cần lý do có thể dùng:
 

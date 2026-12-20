@@ -1,0 +1,70 @@
+using System.Net;
+using MediQueue.Contracts.Appointments;
+using MediQueue.Web.Authentication;
+using MediQueue.Web.Clients;
+using MediQueue.Web.Models.ViewModels.Appointments;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MediQueue.Web.Controllers;
+
+[Authorize(Roles = "Patient"), Route("my-appointments")]
+[ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+public sealed class AppointmentsController(IAppointmentBookingApiClient api, IMvcAuthenticationService authentication) : Controller
+{
+    [HttpGet("confirm/{slotId:guid}")]
+    public async Task<IActionResult> Confirm(Guid slotId, CancellationToken ct)
+    {
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return Expired();
+        ApiClientResult<AppointmentBookingPreview> result = await api.PreviewAsync(session.AccessToken, slotId, ct);
+        if (!result.Succeeded) return Error(result.Problem!);
+        return View(new AppointmentConfirmationViewModel
+        { TimeSlotId = slotId, IdempotencyKey = Guid.NewGuid(), Preview = result.Value });
+    }
+
+    [HttpPost("confirm", Name = "ConfirmAppointmentBooking"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Confirm(AppointmentConfirmationViewModel model, CancellationToken ct)
+    {
+        if (model.TimeSlotId == Guid.Empty || model.IdempotencyKey == Guid.Empty)
+            return BadRequest();
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return Expired();
+        ApiClientResult<AppointmentBookingResponse> result = await api.BookAsync(
+            session.AccessToken, model.TimeSlotId, model.IdempotencyKey, ct);
+        if (result.Succeeded)
+            return RedirectToAction(nameof(Details), new { id = result.Value!.AppointmentId });
+        if (result.Problem!.StatusCode == HttpStatusCode.Unauthorized) return Expired();
+        if (result.Problem.StatusCode == HttpStatusCode.Forbidden) return RedirectToAction("AccessDenied", "Account");
+        ApiClientResult<AppointmentBookingPreview> preview = await api.PreviewAsync(session.AccessToken, model.TimeSlotId, ct);
+        model.Preview = preview.Value;
+        model.ErrorMessage = result.Problem.Detail;
+        Response.StatusCode = result.Problem.IsUnavailable ? StatusCodes.Status503ServiceUnavailable :
+            (int)(result.Problem.StatusCode ?? HttpStatusCode.BadGateway);
+        return View(model);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return Expired();
+        ApiClientResult<AppointmentBookingResponse> result = await api.GetAsync(session.AccessToken, id, ct);
+        return result.Succeeded ? View(new AppointmentSuccessViewModel(result.Value!)) : Error(result.Problem!);
+    }
+
+    private IActionResult Expired()
+    {
+        TempData["WarningMessage"] = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+        return RedirectToAction("Login", "Account");
+    }
+    private IActionResult Error(ApiProblem problem)
+    {
+        if (problem.StatusCode == HttpStatusCode.Unauthorized) return Expired();
+        if (problem.StatusCode == HttpStatusCode.Forbidden) return RedirectToAction("AccessDenied", "Account");
+        Response.StatusCode = (int)(problem.StatusCode ?? HttpStatusCode.ServiceUnavailable);
+        return View("~/Views/Shared/CatalogError.cshtml",
+            new MediQueue.Web.Models.ViewModels.Catalog.CatalogErrorViewModel(problem.Title, problem.Detail,
+                Response.StatusCode, "FindDoctors"));
+    }
+}

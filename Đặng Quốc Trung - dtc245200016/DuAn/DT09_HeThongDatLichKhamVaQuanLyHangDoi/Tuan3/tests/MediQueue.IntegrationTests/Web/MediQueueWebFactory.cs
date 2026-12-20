@@ -20,6 +20,7 @@ public sealed class MediQueueWebFactory : WebApplicationFactory<WebApplicationMa
     public FakeDoctorSchedulesApiClient SchedulesApi { get; } = new();
     public FakeTimeSlotsApiClient TimeSlotsApi { get; } = new();
     public FakeDoctorDiscoveryApiClient DiscoveryApi { get; } = new();
+    public FakeAppointmentBookingApiClient BookingApi { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -44,6 +45,8 @@ public sealed class MediQueueWebFactory : WebApplicationFactory<WebApplicationMa
             services.AddSingleton<ITimeSlotsApiClient>(TimeSlotsApi);
             services.RemoveAll<IDoctorDiscoveryApiClient>();
             services.AddSingleton<IDoctorDiscoveryApiClient>(DiscoveryApi);
+            services.RemoveAll<IAppointmentBookingApiClient>();
+            services.AddSingleton<IAppointmentBookingApiClient>(BookingApi);
             services.RemoveAll<IDataProtectionProvider>();
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
         });

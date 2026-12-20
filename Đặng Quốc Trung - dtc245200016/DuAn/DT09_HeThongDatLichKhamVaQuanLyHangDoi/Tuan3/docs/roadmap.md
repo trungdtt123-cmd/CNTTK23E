@@ -23,7 +23,7 @@ Tiến độ 04.2: module lịch định kỳ có API/MVC và kiểm thử khôn
 
 Tiến độ 04.3: TimeSlot theo ngày có preview, generation, capacity và mở/đóng. Chưa kiểm chứng ghi đồng thời trên SQL Server cô lập.
 
-Tiến độ 04.4: Patient đã có tra cứu bác sĩ và slot còn chỗ qua `GET /doctors`, `GET /doctors/{id}/slots`; hai route đã được integration test. Bốn API còn lại liên quan đặt lịch và hàng đợi vẫn chờ giai đoạn sau. SQL Server thật và browser visual QA chưa xác minh.
+Tiến độ 04.5: Patient đã có tra cứu bác sĩ/slot, đặt lịch `POST /appointments` và GET chi tiết tối thiểu `GET /appointments/{id}`. Route và MVC đã có test với service giả; transaction/overbooking trên SQL Server test cô lập, RabbitMQ và browser visual QA vẫn NOT VERIFIED hoặc chưa triển khai. Hủy lịch và queue snapshot thuộc giai đoạn sau.
 | Tuần 4 / `Tuan4` | Ổn định sau luồng Tuần 3 | Sửa lỗi tích hợp, bổ sung edge case và hoàn thiện minh chứng còn thiếu | Regression sạch, không làm yếu assertion hoặc thay đổi quy tắc đã chốt |
 | Tuần 5 / `Tuan5` | Độ tin cậy messaging | Recovery outbox/inbox, retry/DLQ, quan sát và vận hành Windows | Redelivery không cấp trùng; sự cố tạm thời có đường phục hồi |
 | Tuần 6 / `Tuan6` | Realtime và trải nghiệm hàng đợi | Tối ưu snapshot/reconnect, queue version và UX theo Role | Không lộ dữ liệu Patient khác; reconnect không mất trạng thái |
@@ -46,7 +46,7 @@ Các nhóm dưới đây là baseline bắt buộc được cung cấp trong Pro
 | Notification Service đẩy SignalR | Tuần 3: 04.11 |
 | Tra cứu Appointment/queue có phân quyền | Tuần 3: 04.6, 04.9, 04.12–04.13 |
 
-Sáu REST API tối thiểu được thiết kế trong `api.md` và được lên kế hoạch triển khai/kiểm thử trong Tuần 3: danh sách Doctor, slot theo Doctor, tạo Appointment, hủy Appointment, xem Appointment và xem queue. Checkpoint 04.1 chưa triển khai các route này.
+Sáu REST API tối thiểu có trong `api.md`: ba route đầu đã triển khai tới 04.5; GET Appointment chi tiết mới ở mức tối thiểu phục vụ xác nhận. DELETE Appointment và GET queue chưa triển khai. Kiểm thử SQL Server thật cho luồng ghi chưa có kết quả.
 
 ## 4. Chiến lược kiểm thử tăng dần
 

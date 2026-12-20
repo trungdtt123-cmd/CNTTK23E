@@ -1,0 +1,41 @@
+using MediQueue.Appointment.Api.Services;
+using MediQueue.Appointment.Api.Services.Appointments;
+using MediQueue.Contracts.Appointments;
+using MediQueue.Domain.Security;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MediQueue.Appointment.Api.Controllers;
+
+[ApiController, Route("appointments"), Authorize(Roles = SystemRoles.Patient)]
+[ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+public sealed class AppointmentsController(IAppointmentBookingService service) : ControllerBase
+{
+    [HttpGet("preview/{slotId:guid}")]
+    public async Task<IActionResult> Preview(Guid slotId, CancellationToken ct) =>
+        Result(await service.PreviewAsync(User, slotId, ct));
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct) =>
+        Result(await service.GetAsync(User, id, ct));
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateAppointmentRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
+    {
+        if (!Guid.TryParseExact(idempotencyKey, "D", out Guid key) || key == Guid.Empty)
+            return BadRequest(new ValidationProblemDetails(new Dictionary<string, string[]>
+            { ["Idempotency-Key"] = ["Cần mã xác nhận dạng UUID hợp lệ."] })
+            { Status = 400, Title = "Mã xác nhận không hợp lệ", Type = "urn:mediqueue:problem:invalid-idempotency-key" });
+        AccountServiceResult<AppointmentBookingResponse> result = await service.BookAsync(User, request, key, ct);
+        if (!result.Succeeded) return Failure(result.Error!);
+        Response.Headers.Location = $"/appointments/{result.Value!.AppointmentId:D}";
+        return StatusCode(StatusCodes.Status201Created, result.Value);
+    }
+
+    private IActionResult Result<T>(AccountServiceResult<T> result) =>
+        result.Succeeded ? Ok(result.Value) : Failure(result.Error!);
+    private IActionResult Failure(AccountServiceError error) =>
+        Problem(statusCode: error.StatusCode, title: error.Title, detail: error.Detail,
+            type: error.Code is null ? null : $"urn:mediqueue:problem:{error.Code}");
+}

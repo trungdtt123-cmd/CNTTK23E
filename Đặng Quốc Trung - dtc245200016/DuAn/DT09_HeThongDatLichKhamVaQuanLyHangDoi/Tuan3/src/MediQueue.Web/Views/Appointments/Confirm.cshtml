@@ -1,0 +1,47 @@
+@model MediQueue.Web.Models.ViewModels.Appointments.AppointmentConfirmationViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Xác nhận lịch khám";
+    var item = Model.Preview;
+}
+<div class="dashboard-page discovery-page">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Đặt lịch khám</span><h1>Kiểm tra lịch khám</h1><p>Vui lòng xem lại thông tin trước khi xác nhận.</p></div></header>
+    <section class="discovery-panel booking-panel">
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        { <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div> }
+        @if (item is not null)
+        {
+        <dl class="booking-details">
+            <div><dt>Bệnh nhân</dt><dd>@item.PatientName</dd></div>
+            <div><dt>Liên hệ</dt><dd>@(item.PatientPhone ?? "Chưa cập nhật")</dd></div>
+            <div><dt>Bác sĩ</dt><dd>@item.DoctorName</dd></div>
+            <div><dt>Chuyên khoa</dt><dd>@item.DepartmentName</dd></div>
+            <div><dt>Phòng khám</dt><dd>@item.RoomName</dd></div>
+            <div><dt>Ngày khám</dt><dd>@item.AppointmentDate.ToString("dd/MM/yyyy")</dd></div>
+            <div><dt>Giờ khám</dt><dd>@item.StartTime.ToString("HH:mm") – @item.EndTime.ToString("HH:mm")</dd></div>
+            <div><dt>Số chỗ còn lại</dt><dd>@item.RemainingCapacity</dd></div>
+        </dl>
+        <p class="booking-note">Số chỗ có thể thay đổi trước khi bạn xác nhận. Hệ thống sẽ kiểm tra lại khi đặt lịch.</p>
+        }
+        else
+        {
+            <p class="booking-note">Chưa thể tải lại thông tin lịch khám. Nếu bạn vừa gửi yêu cầu, hãy thử lại bằng nút dưới đây để kiểm tra kết quả với cùng mã xác nhận. Không tạo yêu cầu mới khi kết quả trước đó chưa rõ.</p>
+        }
+        <form asp-route="ConfirmAppointmentBooking" method="post" id="booking-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="TimeSlotId" />
+            <input type="hidden" asp-for="IdempotencyKey" />
+            <div class="booking-actions">
+                @if (item is not null) { <a asp-controller="FindDoctors" asp-action="Slots" asp-route-id="@item.DoctorId" asp-route-date="@item.AppointmentDate.ToString("yyyy-MM-dd")" class="btn btn-ghost">Quay lại</a> }
+                <button type="submit" class="btn btn-primary" id="booking-submit">@(item is null ? "Thử lại yêu cầu" : "Xác nhận đặt lịch")</button>
+            </div>
+        </form>
+    </section>
+</div>
+<script>
+document.getElementById('booking-form')?.addEventListener('submit', function () {
+    const button = document.getElementById('booking-submit');
+    button.disabled = true;
+    button.textContent = 'Đang xử lý…';
+});
+</script>

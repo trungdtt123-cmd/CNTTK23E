@@ -1,5 +1,29 @@
 # Nhật ký tiến độ MediQueue
 
+### 2026-12-20 — Prompt 04.5.1: sửa đường gửi form đặt lịch
+
+- Nguyên nhân đã tái hiện bằng MVC integration test: `asp-action="Confirm"` chọn route GET có `slotId` từ URL hiện hành và render `action="/my-appointments/confirm/{slotId}"`; route này chỉ nhận GET. POST vào đó trả `405 Method Not Allowed`, chưa gọi typed API client. Test 04.5 cũ POST thủ công vào `/my-appointments/confirm` nên không phát hiện.
+- Sửa form dùng tên route POST `ConfirmAppointmentBooking`; test đọc chính `action` render từ HTML rồi gửi form tới URL đó. Test cũng xác nhận route cũ trả `405`. Antiforgery, JWT phía server, PRG, transaction, idempotency và outbox được giữ nguyên.
+- Không tự gửi lại booking vào database thật. Các kiểm tra SQL read-only từ môi trường công cụ không kết nối được (`sqlcmd` báo lỗi encryption và bốn test SQL read-only thất bại ở `CanConnectAsync`); trạng thái Appointment của lần nhấn nút thật và HTTP status trình duyệt vẫn **NOT VERIFIED**. Với URL sai đã tái hiện, request không tới booking service; vẫn cần log/network hoặc truy vấn DB từ phiên môi trường của sinh viên để xác nhận lần thực tế.
+- Tiến trình Web/API đang chạy từ trước lúc sửa nên cần sinh viên dừng và chạy lại hai terminal để tải bản mới. Không dừng tiến trình của sinh viên, không thay đổi schema hoặc dữ liệu.
+- Restore PASS (cảnh báo `NU1900` do nguồn NuGet advisory không truy cập được); build bằng output riêng để tránh DLL đang bị tiến trình Web/API khóa PASS (`0` error, `5` warning); unit `61` PASS, integration `162` PASS/`10` SKIPPED; format verification PASS. Sáu test ghi SQL cô lập vẫn SKIPPED. Bốn test SQL read-only được thử riêng với cấu hình hiện có đều FAIL ở bước kết nối, không chứng minh schema hoặc trạng thái lịch hẹn thật.
+
+### 2026-12-20 — Prompt 04.5: checkpoint A–F
+
+- Baseline `8611ad47`, nhánh `duan-tuan3-dtc245200016`, tracked/staged clean trước khi sửa; untracked cũ ngoài Tuan3 được giữ nguyên.
+- Rà schema: TimeSlot có `BookedCount`, `Capacity`, `rowversion` và check constraint; IdempotencyRequest PK `(UserId, IdempotencyKey)`; OutboxMessage/AuditLog đã có. Không đổi model/migration/database.
+- Đã thêm Domain overlap/schedule rules, Contracts booking/event; `AppointmentBookingService` dùng transaction `Serializable`, kiểm tra lại Patient/slot/overlap, giữ chỗ, ghi Appointment `PendingNumber`, IdempotencyRequest, OutboxMessage chưa publish và AuditLog trong cùng transaction. `POST /appointments`, `GET /appointments/{id}` và preview phụ trợ đã có quyền Patient; Web gọi qua typed client và có form xác nhận/PRG.
+- Unit test quy tắc mới PASS; API và MVC integration test với service giả đã có. Các test giả **không chứng minh SQL Server persistence/concurrency**.
+- Phần còn lại của 04.5: rà soát lỗi runtime và trường hợp cạnh tranh, chạy restore/build/toàn suite/format, kiểm tra docs/diff; SQL Server test cô lập, HTTPS/browser visual QA chỉ có thể báo NOT VERIFIED nếu không có môi trường được phép. 04.6 chưa bắt đầu.
+
+### 2026-12-20 — Prompt 04.5: checkpoint G–I và bàn giao
+
+- Hoàn tất route API `POST /appointments`, GET chi tiết/preview Patient-only; MVC xác nhận, POST antiforgery, typed client, PRG và retry cùng `Idempotency-Key` khi kết quả chưa rõ. Bổ sung `ProblemDetails.type` ổn định cho lỗi booking. Không nhận PatientId/status/capacity từ client; không lưu lý do khám vì schema chưa hỗ trợ.
+- Unit test: `61` PASS. Integration test: `160` PASS, `10` SKIPPED (4 SQL read-only cũ + 6 SQL booking opt in); `0` FAIL. API/MVC integration dùng fake service/client để kiểm tra route, Role, response, antiforgery và retry; không chứng minh persistence SQL thật. Sáu SQL booking test có guard database `MediQueueBookingTests` và cờ phê duyệt; không tạo database hoặc tự chạy test ghi.
+- `dotnet restore` PASS với 5 cảnh báo `NU1900` do nguồn NuGet advisory không truy cập được; `dotnet build --no-restore` PASS 0 error/5 warning; `dotnet format --verify-no-changes` PASS; `dotnet ef migrations has-pending-model-changes` PASS, không đổi model. `git diff --check`, UTF-8 strict và liên kết Markdown nội bộ PASS.
+- SQL Server booking/concurrency/rollback, dữ liệu thực tế `MediQueue`, HTTPS với tài khoản thật và browser visual QA: **NOT VERIFIED**. Không apply Migration, không ghi database, không stage/commit/push. 04.6 chưa bắt đầu.
+- Khi sinh viên cho phép database test cô lập đã được tạo và áp dụng migration, đặt biến môi trường `MEDIQUEUE_BOOKING_SQL_TEST_CONNECTION` trỏ đúng database `MediQueueBookingTests` và `MEDIQUEUE_BOOKING_SQL_TEST_APPROVED=1` để chạy riêng `SqlBookingConcurrencyTests`; bộ test tự seed/cleanup dữ liệu giả của chính nó. Không đặt hai biến này với `MediQueue` phát triển chính thức.
+
 ## 2026-12-19 — Prompt 04.4: Patient discovery
 
 - Milestone A/B: rà Doctor, Department, Room, DoctorSchedule, TimeSlot và quyền hiện có. Chọn chính sách yêu cầu JWT Patient vì chưa có quyết định mở discovery cho anonymous. DTO chỉ chứa dữ liệu phục vụ chọn bác sĩ/slot.

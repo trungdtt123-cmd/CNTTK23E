@@ -4,7 +4,8 @@ public sealed record AccountServiceError(
     int StatusCode,
     string Title,
     string Detail,
-    IReadOnlyDictionary<string, string[]>? ValidationErrors = null);
+    IReadOnlyDictionary<string, string[]>? ValidationErrors = null,
+    string? Code = null);
 
 public sealed record AccountServiceResult<T>(T? Value, AccountServiceError? Error)
 {

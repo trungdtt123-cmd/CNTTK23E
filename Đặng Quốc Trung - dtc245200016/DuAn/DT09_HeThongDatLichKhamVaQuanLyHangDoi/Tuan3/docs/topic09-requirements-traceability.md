@@ -35,15 +35,15 @@ Ký hiệu trạng thái:
 | # | Yêu cầu bắt buộc Prompt 04.1 | Thiết kế/nền tảng | Triển khai | Kiểm thử thực tế | Giai đoạn |
 |---|---|---|---|---|---|
 | 1 | Tra cứu bác sĩ hoặc phòng khám và khung giờ còn chỗ | Doctor/Department/Room/TimeSlot; 04.2 lịch định kỳ, 04.3 slot theo ngày | 04.4 có API Patient và MVC tìm bác sĩ/slot còn chỗ | Route/API/MVC qua test giả lập PASS; SQL Server thật NOT VERIFIED | 04.4 |
-| 2 | Đặt hoặc hủy lịch khám | Có Appointment, state, capacity và quy tắc ownership | Chưa triển khai API/MVC nghiệp vụ | Chưa kiểm thử luồng yêu cầu | 04.5–04.6 |
-| 3 | Đưa yêu cầu cấp số vào RabbitMQ để xử lý bất đồng bộ | Có Outbox/Inbox và thiết kế message | Chưa có publisher/dispatcher RabbitMQ | Chưa kiểm thử messaging | 04.5, 04.7 |
+| 2 | Đặt hoặc hủy lịch khám | Có Appointment, state, capacity và quy tắc ownership | 04.5 đã có đặt lịch Patient; hủy chưa triển khai | API/MVC route test giả PASS; SQL transaction/concurrency NOT VERIFIED | 04.5–04.6 |
+| 3 | Đưa yêu cầu cấp số vào RabbitMQ để xử lý bất đồng bộ | Có Outbox/Inbox và thiết kế message | 04.5 ghi `TicketIssuanceRequested` vào outbox; chưa có publisher/dispatcher RabbitMQ | Event contract unit test PASS; persistence và messaging NOT VERIFIED | 04.5, 04.7 |
 | 4 | Queue Worker sinh số và cập nhật trạng thái hàng đợi | Có DailyQueue/QueueTicket và constraint | Worker chưa xử lý message nghiệp vụ | Chưa kiểm thử consumer/idempotency | 04.8 |
 | 5 | Cập nhật lượt đang phục vụ theo bác sĩ/phòng khám | Có state machine và unique filtered index `Serving` | Chưa có command API | Chưa kiểm thử concurrent call-next | 04.10 |
 | 6 | Phát sự kiện khi số thứ tự/lượt phục vụ thay đổi | Có Outbox persistence và thiết kế `QueueChanged` | Chưa có event/publisher RabbitMQ | Chưa kiểm thử redelivery | 04.8, 04.10 |
 | 7 | Notification Service gửi cập nhật bằng SignalR | Có service host/health và thiết kế group auth | Chưa có consumer/Hub nghiệp vụ | Chưa kiểm thử SignalR/reconnect | 04.11 |
-| 8 | Tra cứu lịch hẹn và trạng thái hàng đợi hiện tại | Có model/index và thiết kế snapshot có phân quyền | Chưa có query API nghiệp vụ | Chưa kiểm thử ownership/privacy | 04.6, 04.9, 04.12–04.13 |
+| 8 | Tra cứu lịch hẹn và trạng thái hàng đợi hiện tại | Có model/index và thiết kế snapshot có phân quyền | 04.5 có GET chi tiết tối thiểu cho Patient; tra cứu đầy đủ/queue chưa có | Route ownership test giả PASS; SQL thật NOT VERIFIED | 04.6, 04.9, 04.12–04.13 |
 
-Checkpoint 04.1 không đánh dấu yêu cầu nào hoàn thành. Đến 04.4, yêu cầu 1 đã có luồng API/MVC và test route, nhưng truy vấn SQL Server thật chưa được xác minh.
+Checkpoint 04.1 không đánh dấu yêu cầu nào hoàn thành. Đến 04.5, yêu cầu 1 có tra cứu và yêu cầu 2 có phần đặt lịch Patient; bốn route tối thiểu có mã nhưng GET chi tiết mới ở mức tối thiểu. Các kết quả test route/MVC dùng service giả, chưa thay thế kiểm thử SQL Server thật.
 
 ## 4. Sáu REST API tối thiểu của Prompt 04.1
 
@@ -51,9 +51,9 @@ Checkpoint 04.1 không đánh dấu yêu cầu nào hoàn thành. Đến 04.4, y
 |---|---|---|---|
 | `GET /doctors` | Đã thiết kế | Đã triển khai; API integration test route/Role PASS | DTO Patient, tách `GET /api/doctors` quản trị; SQL thật NOT VERIFIED |
 | `GET /doctors/{id}/slots` | Đã thiết kế | Đã triển khai; API integration test route/Role PASS | Slot còn chỗ theo `BookedCount`; SQL thật NOT VERIFIED |
-| `POST /appointments` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Phải ghi outbox trong cùng transaction, không cấp số đồng bộ |
+| `POST /appointments` | Đã thiết kế | Đã triển khai; route/Role/idempotency test giả PASS | SQL Server transaction/concurrency NOT VERIFIED; ghi outbox, không cấp số đồng bộ |
 | `DELETE /appointments/{id}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Phải kiểm tra ownership, hạn hủy và giải phóng chỗ đúng một lần |
-| `GET /appointments/{id}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Cần Role + ownership/scope |
+| `GET /appointments/{id}` | Đã thiết kế | Đã triển khai tối thiểu; route ownership test giả PASS | Patient chỉ xem lịch của mình; truy vấn SQL thật NOT VERIFIED |
 | `GET /queues/{doctorId}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Cần snapshot, xác thực và bảo vệ dữ liệu cá nhân |
 
 Sáu route này vẫn được giữ trong `docs/api.md` và `docs/roadmap.md`; không dùng các endpoint quản trị Tuần 2 để báo cáo thay thế.

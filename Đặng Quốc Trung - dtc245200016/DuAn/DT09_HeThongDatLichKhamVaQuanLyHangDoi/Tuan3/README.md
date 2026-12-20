@@ -9,7 +9,7 @@ MediQueue là hệ thống đặt lịch khám và quản lý hàng đợi cho m
 
 ## Nền tảng kế thừa từ Tuần 2
 
-Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `origin/duan-tuan2-dtc245200016`. Module 04.2 bổ sung quản lý lịch làm việc bác sĩ theo thứ trong tuần: Admin quản lý, Doctor xem lịch của mình, Receptionist tra cứu. Chưa tạo khung giờ khám hay luồng đặt lịch.
+Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `origin/duan-tuan2-dtc245200016`. Module 04.2 quản lý lịch làm việc bác sĩ; 04.3 sinh khung giờ theo ngày; 04.4 tra cứu bác sĩ/slot; 04.5 đặt lịch cho Patient và ghi yêu cầu cấp số vào outbox.
 
 - Đăng ký tài khoản Patient; đăng nhập chung cho bốn vai trò; đăng xuất, đổi mật khẩu và cập nhật hồ sơ.
 - ASP.NET Core Identity, JWT Access Token cho API và Cookie Authentication cho MVC.
@@ -19,7 +19,7 @@ Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `ori
 - Tìm kiếm, lọc, sắp xếp, phân trang, validation, audit và kiểm soát cập nhật đồng thời ở các module đã triển khai.
 - Giao diện MVC responsive, có trạng thái loading/empty/error và hỗ trợ reduced motion.
 
-Lịch làm việc định kỳ đã có trong 04.2; 04.3 bổ sung sinh khung giờ theo ngày; 04.4 bổ sung tra cứu bác sĩ và slot còn chỗ cho Patient qua hai route `GET /doctors`, `GET /doctors/{id}/slots`. Đặt/hủy lịch, RabbitMQ, Queue Worker và SignalR chưa triển khai. Kế hoạch chi tiết tại [docs/week03-plan.md](docs/week03-plan.md).
+Lịch làm việc định kỳ có trong 04.2; 04.3 bổ sung sinh khung giờ; 04.4 có tra cứu bác sĩ và slot còn chỗ. 04.5 bổ sung Patient đặt lịch qua `POST /appointments`, xem lịch vừa tạo qua `GET /appointments/{id}` và màn xác nhận MVC. Appointment mới ở `PendingNumber`; outbox yêu cầu cấp số được ghi cùng transaction. Hủy lịch, RabbitMQ dispatcher, Queue Worker cấp số và SignalR chưa triển khai. SQL Server concurrency test trên database cô lập chưa được phép/chưa chạy. Kế hoạch tại [docs/week03-plan.md](docs/week03-plan.md).
 
 ## Công nghệ và kiến trúc
 
