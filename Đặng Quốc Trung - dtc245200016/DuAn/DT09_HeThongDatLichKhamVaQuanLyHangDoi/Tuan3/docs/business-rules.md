@@ -188,6 +188,14 @@ stateDiagram-v2
 - Chỉ hủy trước `Slot.StartAt` khi chưa phục vụ; v1 không gọi lại `NoShow`.
 - Queue yêu cầu đăng nhập và không công khai dữ liệu Patient khác.
 - Một cơ sở y tế, mỗi Doctor thuộc đúng một Department (chuyên khoa).
+
+## 11. Thực thi cấp số trong Prompt 04.8
+
+- Worker chỉ thực hiện `PendingNumber → Waiting` sau khi đọc lại Appointment và TimeSlot từ SQL. Ngày khám lấy từ slot theo `Asia/Ho_Chi_Minh`, không lấy ngày máy Worker hoặc tin mù quáng payload.
+- DailyQueue `(DoctorId, ServiceDate)` có một counter; `IssueNextNumber()` tăng cùng Version. QueueTicket có unique key theo Appointment và Doctor/ngày/số, không tái sử dụng số đã hủy.
+- Appointment đã Cancelled hoặc đã có ticket hợp lệ được ghi Inbox và ACK an toàn, không cấp thêm số. Trạng thái mâu thuẫn chuyển kiểm tra DLQ, không tự sửa dữ liệu.
+- Inbox, QueueTicket, Appointment, DailyQueue, Audit và QueueChanged Outbox nằm trong cùng SQL transaction `Serializable`. ACK sau commit; redelivery có thể xảy ra và phải idempotent.
+- Không phát SignalR, không gọi lượt, không check-in hoặc chỉnh `BookedCount` trong Worker. Chi tiết tại [queue-worker.md](queue-worker.md).
 ## Triển khai đặt lịch Patient trong 04.5
 
 - `POST /appointments` chỉ nhận `timeSlotId` và header `Idempotency-Key` UUID; Patient được xác định từ JWT, tài khoản và hồ sơ đang hoạt động. Chưa lưu lý do khám vì entity hiện tại không có trường tương ứng.

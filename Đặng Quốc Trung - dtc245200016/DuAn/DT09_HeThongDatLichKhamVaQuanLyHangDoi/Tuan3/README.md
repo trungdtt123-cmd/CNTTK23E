@@ -19,7 +19,7 @@ Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `ori
 - Tìm kiếm, lọc, sắp xếp, phân trang, validation, audit và kiểm soát cập nhật đồng thời ở các module đã triển khai.
 - Giao diện MVC responsive, có trạng thái loading/empty/error và hỗ trợ reduced motion.
 
-Lịch làm việc định kỳ có trong 04.2; 04.3 bổ sung sinh khung giờ; 04.4 có tra cứu bác sĩ và slot còn chỗ. 04.5 bổ sung Patient đặt lịch qua `POST /appointments`; 04.6 bổ sung danh sách, chi tiết và hủy lịch có phân quyền qua `GET /appointments`, `GET /appointments/{id}`, `DELETE /appointments/{id}` cùng giao diện MVC. Appointment mới ở `PendingNumber`; outbox yêu cầu cấp số được ghi cùng transaction. Hủy hợp lệ chỉ trước giờ slot và trước check-in, hoàn trả một chỗ đúng một lần. 04.7 đã có RabbitMQ publisher và outbox dispatcher nhưng mặc định tắt; [hướng dẫn vận hành](docs/rabbitmq-outbox.md). Prompt 04.7.1 đang chuẩn bị RabbitMQ native riêng trên 5673/15673, hiện chờ UAC Erlang; [checkpoint cài đặt](docs/rabbitmq-native-windows.md). Queue Worker cấp số và SignalR chưa triển khai. SQL Server concurrency test trên database cô lập chưa được phép/chưa chạy. Kế hoạch tại [docs/week03-plan.md](docs/week03-plan.md).
+Lịch làm việc định kỳ có trong 04.2; 04.3 bổ sung sinh khung giờ; 04.4 có tra cứu bác sĩ và slot còn chỗ. 04.5 bổ sung Patient đặt lịch qua `POST /appointments`; 04.6 bổ sung danh sách, chi tiết và hủy lịch có phân quyền qua `GET /appointments`, `GET /appointments/{id}`, `DELETE /appointments/{id}` cùng giao diện MVC. Appointment mới ở `PendingNumber`; outbox yêu cầu cấp số được ghi cùng transaction. Hủy hợp lệ chỉ trước giờ slot và trước check-in, hoàn trả một chỗ đúng một lần. 04.7 có RabbitMQ publisher và outbox dispatcher; 04.7.1 đã xác minh broker native riêng trên 5673/15673. Prompt 04.8 bổ sung Queue Worker cấp số và transactional inbox. Dispatcher và Worker đều mặc định tắt; không tự xử lý message nghiệp vụ còn chờ. Xem [hướng dẫn outbox](docs/rabbitmq-outbox.md), [Queue Worker](docs/queue-worker.md) và [kế hoạch Tuần 3](docs/week03-plan.md). SQL Server concurrency test trên database cô lập chưa được phép/chưa chạy; SignalR chưa triển khai.
 
 ## Công nghệ và kiến trúc
 
@@ -90,7 +90,7 @@ Các địa chỉ mặc định:
 | MVC Web | `https://localhost:7102` | `http://localhost:5102/health` |
 | Notification Service | `https://localhost:7103` | `http://localhost:5103/health` |
 
-Queue Worker và Notification Service hiện mới có nền tảng host/health, chưa có consumer RabbitMQ/SignalR nghiệp vụ. API có outbox dispatcher 04.7 nhưng chưa bật trên môi trường này.
+Queue Worker đã có consumer RabbitMQ cấp số và mặc định tắt. Notification Service hiện mới có nền tảng host/health, chưa có consumer QueueChanged/SignalR nghiệp vụ. API có outbox dispatcher 04.7 nhưng chưa bật trên database thật trong automated test.
 
 Prompt 04.7.1 đã cài RabbitMQ Native Windows riêng cho MediQueue: service `MediQueueRabbitMQ`, node `mediqueue@localhost`, AMQP `127.0.0.1:5673`, Management `http://127.0.0.1:15673`. Erlang/OTP 28.5 và RabbitMQ 4.4.2 đã xác minh. Vhost, user và ba real broker integration test đã kiểm tra; Dispatcher vẫn tắt để không phát Outbox còn pending trên database thật. Xem [hướng dẫn native broker](docs/rabbitmq-native-windows.md) và [nghiệm thu outbox](docs/rabbitmq-outbox.md).
 

@@ -1,5 +1,15 @@
 # Nhật ký tiến độ MediQueue
 
+### 2026-12-20 — Prompt 04.8: Queue Worker và cấp số bất đồng bộ
+
+- Baseline `96c5659c` đã commit Prompt 04.7; Tuan3 sạch trước khi sửa, chỉ có untracked cũ ngoài Tuan3. Broker nghiệp vụ trước test: queue cấp số Ready=2, hủy lịch Ready=1; **không consume hoặc purge**. Vhost test có bốn queue đều Ready/Unacked=0.
+- Schema hiện tại đủ unique constraint cho DailyQueue `(DoctorId, ServiceDate)`, QueueTicket theo Appointment và `(DoctorId, ServiceDate, QueueNumber)`, Inbox PK `(MessageId, ConsumerName)` cùng `rowversion`; chưa cần Migration. Không truy vấn ghi SQL thật.
+- Đã thêm parser/validation, processor SQL `Serializable` ghi QueueTicket, Appointment Waiting, DailyQueue, Inbox, Audit và QueueChanged Outbox cùng transaction. Worker dùng async consumer, prefetch 1, manual ACK sau commit, retry chậm với scope mới, DLQ explicit publish-confirm trước ACK đối với lỗi vĩnh viễn. WorkerEnabled mặc định false; credential Worker ở User Secrets riêng.
+- Build bước đầu PASS 0 error; unit mới 3 PASS, parser 5 PASS. Real transport trên `mediqueue-test` với fake SQL handler 4 PASS: consume/ACK, malformed→DLQ, transient retry có backoff, shutdown làm redelivery. Các test này **chưa** chứng minh transaction SQL thật.
+- Restore PASS; build toàn Solution PASS 0 error/5 `NU1900` do NuGet advisory endpoint bị chặn. Test mặc định: unit **70 PASS**, integration **186 PASS/22 SKIPPED**, 0 FAIL. Format verification cho các file C# đã sửa và `git diff --check` PASS. Bảy bài RabbitMQ native là opt-in; bốn bài Worker đã PASS trước bước chỉnh parser cuối, còn lần chạy lại sau chỉnh parser là SKIP vì không nạp test credential vào phiên shell hiện tại.
+- Smoke host Worker với `WorkerEnabled=false` khởi động tới trạng thái `Application started`, không subscribe broker hay ghi SQL. Phiên sandbox vẫn báo lỗi giải mã Data Protection key ring cũ bằng DPAPI và EventLog không có quyền; không xóa key hoặc hạ cấu hình bảo mật. Vì vậy runtime smoke đánh giá **PARTIAL**, không coi là xác minh key ring hay host sản xuất.
+- SQL end-to-end, race giữa hai Worker, hủy lịch song song và việc cấp số thật vẫn **NOT VERIFIED** vì không có database test cô lập được phép ghi. Không bật Worker trên vhost `mediqueue`; cần đối chiếu backlog Ready/Unacked của broker trước khi chủ động nghiệm thu. Không stage, commit, push hay chuyển sang Prompt 04.9.
+
 ### 2026-12-20 — Prompt 04.7.1: RabbitMQ native Windows và kiểm thử broker thật
 
 - Đúng nhánh `duan-tuan3-dtc245200016`, HEAD `55f9bc3`; các thay đổi 04.7 chưa commit được giữ nguyên. Không chỉnh Bai1–Bai6/Tuan1/Tuan2 hoặc Docker Bài 6.

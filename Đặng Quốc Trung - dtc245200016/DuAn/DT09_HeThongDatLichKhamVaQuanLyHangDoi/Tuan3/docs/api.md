@@ -225,7 +225,7 @@ Lỗi đặt lịch dùng `ProblemDetails.type` ổn định dạng `urn:medique
 
 Lần gửi lại cùng user/key/payload trả cùng lịch hẹn với `201`, không giữ chỗ hay tạo outbox lần nữa; cùng key nhưng payload khác trả `409`. Transaction `Serializable` bao trùm kiểm tra Patient/slot/chồng giờ, tăng `BookedCount`, tạo Appointment `PendingNumber`, Outbox `TicketIssuanceRequested`, IdempotencyRequest và AuditLog. `rowversion` của TimeSlot giúp phát hiện thay đổi đồng thời. Khi lỗi, transaction rollback; không retry mù với key mới.
 
-Outbox chỉ ghi message chưa publish, payload gồm `MessageId`, `AppointmentId`, `DoctorId`, `ServiceDate`, `OccurredAtUtc`, `CorrelationId`, `Version`. Dispatcher RabbitMQ đã có từ 04.7 nhưng mặc định tắt đến khi xác minh broker native; Queue Worker cấp số chưa triển khai. Việc trả `201` không có nghĩa QueueTicket đã được cấp. Check-in không tham gia luồng cấp số.
+Outbox chỉ ghi message chưa publish, payload gồm `MessageId`, `AppointmentId`, `DoctorId`, `ServiceDate`, `OccurredAtUtc`, `CorrelationId`, `Version`. Dispatcher RabbitMQ đã có từ 04.7 và Queue Worker cấp số từ 04.8; cả hai mặc định tắt cho tới khi người dùng chủ động nghiệm thu dữ liệu thật. Việc trả `201` không có nghĩa QueueTicket đã được cấp. Tải lại `GET /appointments/{id}` để xem trạng thái `Waiting` và QueueNumber thật sau khi Worker hoàn tất. Check-in không tham gia luồng cấp số.
 
 ### `GET /appointments/preview/{slotId}`
 
@@ -260,7 +260,7 @@ Không có body. Patient hủy lịch của mình; Receptionist hỗ trợ hủy
 - `404`: không tồn tại/không thuộc scope theo policy.
 - `409`: đã tới `Slot.StartAt`, đã check-in, trạng thái không còn là `PendingNumber/Waiting` hoặc xung đột cập nhật.
 
-Hủy dùng transaction `Serializable`: `Appointment → Cancelled`, `TimeSlot.BookedCount` giảm một, QueueTicket Waiting chuyển Cancelled nếu tồn tại, tăng `DailyQueue.Version`, ghi QueueTransition, AuditLog và Outbox. Slot đóng không tự mở lại; Capacity không đổi. Không giảm DailyQueue counter hoặc tái sử dụng QueueNumber. Outbox `TicketIssuanceRequested` cũ không bị xóa; Worker tương lai phải kiểm tra lại trạng thái Appointment trước khi cấp số.
+Hủy dùng transaction `Serializable`: `Appointment → Cancelled`, `TimeSlot.BookedCount` giảm một, QueueTicket Waiting chuyển Cancelled nếu tồn tại, tăng `DailyQueue.Version`, ghi QueueTransition, AuditLog và Outbox. Slot đóng không tự mở lại; Capacity không đổi. Không giảm DailyQueue counter hoặc tái sử dụng QueueNumber. Outbox `TicketIssuanceRequested` cũ không bị xóa; Worker 04.8 đọc lại Appointment và ghi Inbox `Cancelled` rồi ACK mà không cấp số.
 
 ### `GET /appointments`
 

@@ -6,7 +6,7 @@
 
 Dispatcher dùng một kết nối RabbitMQ và một channel publish có semaphore, publisher confirmation tracking, `mandatory=true`, delivery mode persistent, JSON UTF-8, `MessageId` cố định bằng ID outbox và `CorrelationId` từ nghiệp vụ. Publish bị nack, trả lại do không định tuyến được, timeout hoặc mất kết nối đều giữ bản ghi pending, ghi mã lỗi không chứa secret và hẹn thử lại theo exponential backoff tối đa một giờ. Payload sai hoặc type chưa hỗ trợ được giữ lại để kiểm tra thủ công, thử lại sau một giờ. Không đánh dấu thành công giả. Nếu RabbitMQ xác nhận nhưng SQL lưu trạng thái thất bại, lần sau có thể gửi lặp cùng `MessageId`; consumer 04.8 phải dùng inbox/idempotency.
 
-Một `sp_getapplock` độc quyền ở mức SQL session bảo vệ mỗi chu kỳ batch giữa nhiều API instance. Không giữ SQL transaction trong lúc gọi broker. Lock được nhả khi kết thúc batch hoặc đóng session. Đây là điều phối giữa các dispatcher cùng database; vận hành vẫn phải theo dõi backlog và lỗi. `OutboxMessages` hiện không có cột lease hay dead status, nên không thay schema ở 04.7. Queue Worker, consumer, SignalR và ack/reject/DLQ handling chưa được triển khai.
+Một `sp_getapplock` độc quyền ở mức SQL session bảo vệ mỗi chu kỳ batch giữa nhiều API instance. Không giữ SQL transaction trong lúc gọi broker. Lock được nhả khi kết thúc batch hoặc đóng session. Đây là điều phối giữa các dispatcher cùng database; vận hành vẫn phải theo dõi backlog và lỗi. `OutboxMessages` hiện không có cột lease hay dead status, nên không thay schema ở 04.7. Prompt 04.8 bổ sung [Queue Worker](queue-worker.md) với Inbox, manual ACK và DLQ; SignalR/Notification consumer chưa triển khai.
 
 ## Topology v1
 
@@ -17,7 +17,7 @@ Một `sp_getapplock` độc quyền ở mức SQL session bảo vệ mỗi chu 
 | `mediqueue.events` | topic | `appointment.cancelled.v1` | `mediqueue.notification.appointment-cancelled.v1` |
 | `mediqueue.dead-letter` | direct | `ticket.issue.failed.v1` | `mediqueue.queue.ticket-issuance.dlq` |
 
-Exchange và queue là durable, binding được khai báo lặp an toàn trên vhost riêng `mediqueue`. Queue cấp số gắn dead-letter exchange để Worker giai đoạn sau có thể reject message lỗi. **Không** để ứng dụng tự tạo user/vhost hoặc tự cài RabbitMQ. Nếu topology đã tồn tại với thuộc tính khác, RabbitMQ sẽ từ chối khai báo; người vận hành phải kiểm tra trước khi bật dispatcher. Không xóa queue đang có dữ liệu để đổi thuộc tính.
+Exchange và queue là durable, binding được khai báo lặp an toàn trên vhost riêng `mediqueue`. Queue cấp số gắn dead-letter exchange; Worker 04.8 publish-confirm vào DLQ rồi mới ACK bản gốc khi gặp lỗi vĩnh viễn. **Không** để ứng dụng tự tạo user/vhost hoặc tự cài RabbitMQ. Nếu topology đã tồn tại với thuộc tính khác, RabbitMQ sẽ từ chối khai báo; người vận hành phải kiểm tra trước khi bật dispatcher. Không xóa queue đang có dữ liệu để đổi thuộc tính.
 
 ## Cấu hình Windows local
 
@@ -35,7 +35,7 @@ Không nhập mật khẩu thật vào lịch sử shell; API đọc User Secret
 
 ## Kiểm thử và giới hạn xác minh
 
-Test tự động dùng fake publisher để chứng minh route, định dạng, trạng thái thành công/thất bại, retry, cancellation và lỗi SQL sau confirm. Chúng không chứng minh broker/SQL thật. Kiểm thử thật chỉ chạy trên vhost RabbitMQ cô lập và database test đã được phê duyệt; không dùng `MediQueue` chính thức để thử publish hay nhận message. Kiểm tra riêng: topology, confirm, mandatory return, broker ngắt rồi phục hồi, gửi lặp cùng MessageId và backlog. Trước 04.8 chưa có consumer để xác nhận cấp số hoặc xử lý DLQ.
+Test tự động dùng fake publisher để chứng minh route, định dạng, trạng thái thành công/thất bại, retry, cancellation và lỗi SQL sau confirm. Chúng không chứng minh broker/SQL thật. 04.8 có real RabbitMQ consumer test trên vhost `mediqueue-test` với fake SQL handler, xác minh ACK, retry, DLQ và redelivery; SQL cấp số end-to-end vẫn chưa xác minh. Không dùng `MediQueue` chính thức để thử publish hay nhận message.
 
 Prompt 04.7.1 đã xác minh broker native thật và ba bài real integration test trên vhost `mediqueue-test`. Các cổng 5672/15672 vẫn thuộc Docker Bài 6; ứng dụng MediQueue dùng 5673/15673. SQL outbox end-to-end và broker recovery bằng restart **chưa xác minh** vì không có database test cô lập được phép ghi; dispatcher trên `MediQueue` thật vẫn tắt.
 

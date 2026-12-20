@@ -219,7 +219,7 @@ sequenceDiagram
 
 ## 7. RabbitMQ topology v1
 
-Topology durable cho publisher đã được định nghĩa trong mã 04.7 để khai báo khi kết nối vhost `mediqueue`. Prompt 04.7.1 đã xác minh broker RabbitMQ Native Windows trên 127.0.0.1:5673 và ba real integration test trên vhost cô lập `mediqueue-test`. Dispatcher mặc định tắt; consumer và SQL outbox end-to-end chưa xác minh. Xem [hướng dẫn RabbitMQ/outbox](rabbitmq-outbox.md) và [cấu hình Windows](rabbitmq-native-windows.md).
+Topology durable cho publisher đã được định nghĩa trong mã 04.7 để khai báo khi kết nối vhost `mediqueue`. Prompt 04.7.1 đã xác minh broker RabbitMQ Native Windows trên 127.0.0.1:5673 và ba real integration test trên vhost cô lập `mediqueue-test`. Prompt 04.8 đã triển khai [consumer cấp số](queue-worker.md) với Inbox, giao dịch SQL và manual ACK; real transport test dùng fake SQL handler. Dispatcher và Worker mặc định tắt; SQL outbox end-to-end chưa xác minh. Xem [hướng dẫn RabbitMQ/outbox](rabbitmq-outbox.md) và [cấu hình Windows](rabbitmq-native-windows.md).
 
 ```mermaid
 flowchart LR

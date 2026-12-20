@@ -74,9 +74,9 @@ Các giới hạn xuyên suốt:
 
 ### 04.8 — Queue Worker cấp số
 
-- Consumer nhận yêu cầu, dùng inbox/message id để chống xử lý lặp.
-- Cấp QueueNumber nguyên dương duy nhất theo Doctor/ngày, chuyển Appointment sang `Waiting`, tạo QueueTicket và ghi `QueueChanged` vào outbox.
-- Gate: redelivery không cấp trùng; cạnh tranh consumer vẫn tuần tự/duy nhất; số hiển thị tối thiểu ba chữ số.
+- Đã triển khai consumer async/manual ACK, Inbox `(MessageId, ConsumerName)`, cấp QueueNumber theo Doctor/ngày và ghi QueueTicket, Appointment Waiting, Audit, QueueChanged Outbox cùng transaction `Serializable`.
+- Worker mặc định tắt; real broker transport test chỉ trên `mediqueue-test` với fake SQL handler. Xem [queue-worker.md](queue-worker.md).
+- Gate SQL concurrency/redelivery end-to-end vẫn **NOT VERIFIED** vì chưa có database test cô lập được phép ghi. Số hiển thị tối thiểu ba chữ số qua View hiện có.
 
 ### 04.9 — API tra cứu hàng đợi
 

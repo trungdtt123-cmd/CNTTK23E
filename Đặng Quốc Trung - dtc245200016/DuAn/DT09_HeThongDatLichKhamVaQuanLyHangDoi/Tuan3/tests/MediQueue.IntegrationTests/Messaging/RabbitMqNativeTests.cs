@@ -9,6 +9,7 @@ using RabbitMQ.Client.Exceptions;
 
 namespace MediQueue.IntegrationTests.Messaging;
 
+[Collection("RabbitMQ native isolated tests")]
 public sealed class RabbitMqNativeTests
 {
     [RabbitNativeFact]
