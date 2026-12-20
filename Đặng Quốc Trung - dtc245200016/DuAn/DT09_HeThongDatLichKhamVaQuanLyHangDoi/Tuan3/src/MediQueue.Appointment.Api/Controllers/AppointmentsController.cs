@@ -7,19 +7,30 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MediQueue.Appointment.Api.Controllers;
 
-[ApiController, Route("appointments"), Authorize(Roles = SystemRoles.Patient)]
+[ApiController, Route("appointments"), Authorize]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class AppointmentsController(IAppointmentBookingService service) : ControllerBase
+public sealed class AppointmentsController(IAppointmentBookingService service, IAppointmentManagementService management) : ControllerBase
 {
-    [HttpGet("preview/{slotId:guid}")]
+    [HttpGet("preview/{slotId:guid}"), Authorize(Roles = SystemRoles.Patient)]
     public async Task<IActionResult> Preview(Guid slotId, CancellationToken ct) =>
         Result(await service.PreviewAsync(User, slotId, ct));
 
+    [HttpGet]
+    public async Task<IActionResult> Index([FromQuery] AppointmentQuery query, CancellationToken ct) =>
+        Result(await management.ListAsync(User, query, ct));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct) =>
-        Result(await service.GetAsync(User, id, ct));
+        Result(await management.GetAsync(User, id, ct));
 
-    [HttpPost]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
+    {
+        AccountServiceResult<AppointmentCancelled> result = await management.CancelAsync(User, id, ct);
+        return result.Succeeded ? NoContent() : Failure(result.Error!);
+    }
+
+    [HttpPost, Authorize(Roles = SystemRoles.Patient)]
     public async Task<IActionResult> Create([FromBody] CreateAppointmentRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
     {

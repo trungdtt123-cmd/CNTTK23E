@@ -1,22 +1,45 @@
 @model MediQueue.Web.Models.ViewModels.Appointments.AppointmentSuccessViewModel
 @{
     Layout = "_DashboardLayout";
-    ViewData["Title"] = "Lịch khám của tôi";
+    ViewData["Title"] = "Chi tiết lịch khám";
     var item = Model.Appointment;
+    string status = item.Status switch { "PendingNumber" => "Đang chờ cấp số thứ tự", "Waiting" => "Đang chờ khám", "Serving" => "Đang khám", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => item.Status };
 }
 <div class="dashboard-page discovery-page">
-    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám của tôi</span><h1>Đặt lịch khám thành công</h1><p>Thông tin lịch hẹn của bạn đã được ghi nhận.</p></div></header>
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>Chi tiết lịch khám</h1><p>Thông tin và trạng thái mới nhất của lịch khám.</p></div></header>
     <section class="discovery-panel booking-panel">
         <dl class="booking-details">
             <div><dt>Mã lịch hẹn</dt><dd>@item.AppointmentId</dd></div>
+            @if (!string.IsNullOrWhiteSpace(item.PatientName)) { <div><dt>Bệnh nhân</dt><dd>@item.PatientName</dd></div> }
             <div><dt>Bác sĩ</dt><dd>@item.DoctorName</dd></div>
             <div><dt>Chuyên khoa</dt><dd>@item.DepartmentName</dd></div>
             <div><dt>Phòng khám</dt><dd>@item.RoomName</dd></div>
+            @if (!string.IsNullOrWhiteSpace(item.RoomLocation)) { <div><dt>Vị trí phòng</dt><dd>@item.RoomLocation</dd></div> }
             <div><dt>Ngày khám</dt><dd>@item.AppointmentDate.ToString("dd/MM/yyyy")</dd></div>
             <div><dt>Giờ khám</dt><dd>@item.StartTime.ToString("HH:mm") – @item.EndTime.ToString("HH:mm")</dd></div>
-            <div><dt>Trạng thái</dt><dd>@(item.Status == "PendingNumber" ? "Đang chờ cấp số thứ tự" : item.Status == "Waiting" ? "Đang chờ khám" : item.Status)</dd></div>
-            @if (item.QueueNumber.HasValue) { <div><dt>Số thứ tự</dt><dd>@item.QueueNumber.Value.ToString("D3")</dd></div> }
+            <div><dt>Trạng thái</dt><dd>@status</dd></div>
+            <div><dt>Số thứ tự</dt><dd>@(item.QueueNumber.HasValue ? item.QueueNumber.Value.ToString("D3") : "Chưa được cấp")</dd></div>
+            @if (item.CreatedAtUtc.HasValue) { <div><dt>Thời điểm đặt</dt><dd>@item.CreatedAtUtc.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</dd></div> }
+            @if (item.CancelledAtUtc.HasValue) { <div><dt>Thời điểm hủy</dt><dd>@item.CancelledAtUtc.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</dd></div> }
         </dl>
-        <a asp-controller="FindDoctors" asp-action="Index" class="btn btn-primary">Tìm bác sĩ khác</a>
+        <div class="d-flex gap-2 flex-wrap mt-4"><a asp-action="Index" class="btn btn-outline-primary">Tất cả lịch khám</a>
+            @if (item.CanCancel) { <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelAppointment">Hủy lịch khám</button> }
+        </div>
     </section>
 </div>
+@if (item.CanCancel)
+{
+    <div class="modal fade" id="cancelAppointment" tabindex="-1" aria-labelledby="cancelTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="cancelTitle">Xác nhận hủy lịch khám</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+            <div class="modal-body">Bạn có chắc chắn muốn hủy lịch khám này? Lịch hẹn sẽ không còn hiệu lực sau khi hủy.</div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Giữ lịch hẹn</button>
+                <form asp-route="CancelAppointment" asp-route-id="@item.AppointmentId" method="post" data-cancel-form>@Html.AntiForgeryToken()<button type="submit" class="btn btn-danger">Xác nhận hủy</button></form>
+            </div>
+        </div></div>
+    </div>
+}
+@if (item.CanCancel)
+{
+    @section Scripts { <script>document.querySelector('[data-cancel-form]')?.addEventListener('submit', function () { const button = this.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = 'Đang xử lý…'; });</script> }
+}

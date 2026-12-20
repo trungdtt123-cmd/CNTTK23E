@@ -102,22 +102,6 @@ public sealed class AppointmentBookingService(MediQueueDbContext db, TimeProvide
         catch (SqlException ex) when (ex.Number is 1205 or 3960 or 1222) { return Conflict(); }
     }
 
-    public async Task<AccountServiceResult<AppointmentBookingResponse>> GetAsync(ClaimsPrincipal user, Guid id, CancellationToken ct)
-    {
-        Guid? userId = ActorId(user);
-        if (userId is null) return Fail<AppointmentBookingResponse>(401, "Phiên đăng nhập không hợp lệ", "Vui lòng đăng nhập lại.", "invalid-session");
-        if (!user.IsInRole(SystemRoles.Patient)) return Fail<AppointmentBookingResponse>(403, "Không có quyền", "Tài khoản không có quyền xem lịch khám.", "patient-role-required");
-        BookingEntity? appointment = await db.Appointments.AsNoTracking()
-            .Include(a => a.TimeSlot).ThenInclude(s => s.Doctor).ThenInclude(d => d.Department)
-            .Include(a => a.TimeSlot).ThenInclude(s => s.Room)
-            .Include(a => a.QueueTicket)
-            .SingleOrDefaultAsync(a => a.Id == id && a.Patient.UserId == userId && a.Patient.IsActive &&
-                db.Users.Any(u => u.Id == userId && u.IsActive), ct);
-        return appointment is null
-            ? Fail<AppointmentBookingResponse>(404, "Không tìm thấy lịch hẹn", "Lịch hẹn không tồn tại hoặc không thuộc tài khoản của bạn.", "appointment-not-found")
-            : AccountServiceResult<AppointmentBookingResponse>.Success(Project(appointment));
-    }
-
     private Task<TimeSlot?> LoadSlot(Guid id, CancellationToken ct) => db.TimeSlots
         .Include(s => s.DoctorSchedule).Include(s => s.Doctor).ThenInclude(d => d.Department)
         .Include(s => s.Room).SingleOrDefaultAsync(s => s.Id == id, ct);

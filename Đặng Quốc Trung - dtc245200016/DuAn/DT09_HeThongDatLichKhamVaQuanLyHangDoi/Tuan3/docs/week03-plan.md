@@ -63,6 +63,7 @@ Các giới hạn xuyên suốt:
 - `GET /appointments/{id}` và `DELETE /appointments/{id}` đúng Role/ownership.
 - Hủy trước `Slot.StartAt`, chưa phục vụ; giải phóng chỗ đúng một lần và không tái sử dụng số đã cấp.
 - Gate: kiểm thử 401/403/404, hủy lặp, deadline và race với cấp số/phục vụ.
+- Đã có mã 04.6: danh sách/chi tiết/hủy và MVC bốn Role; test route/MVC/unit chạy trên test host. SQL concurrency harness chỉ chạy trên database test đã được phê duyệt; chưa xác minh giao dịch thật.
 
 ### 04.7 — RabbitMQ và outbox dispatcher
 

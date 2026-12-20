@@ -91,6 +91,11 @@ public sealed class Appointment
             throw new DomainRuleException("Appointment cannot be cancelled at or after the time slot starts.");
         }
 
+        if (CheckedInAtUtc.HasValue)
+        {
+            throw new DomainRuleException("Checked-in appointment cannot be cancelled.");
+        }
+
         Status = AppointmentStatus.Cancelled;
         CancelledAtUtc = changedAtUtc.ToUniversalTime();
         UpdatedAtUtc = CancelledAtUtc.Value;

@@ -109,6 +109,37 @@ public sealed partial class AppointmentBookingWebFlowTests : IClassFixture<MediQ
         finally { factory.BookingApi.Unavailable = false; }
     }
 
+    [Fact]
+    public async Task Appointment_list_detail_confirmation_post_and_redirect_get_are_routed_with_antiforgery()
+    {
+        using var isolated = new MediQueueWebFactory();
+        using HttpClient client = isolated.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false, HandleCookies = true });
+        await Login(client, "patient@mediqueue.test");
+        using HttpResponseMessage list = await client.GetAsync("/my-appointments");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Contains("Bác sĩ An", WebUtility.HtmlDecode(await list.Content.ReadAsStringAsync()));
+        string path = $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}";
+        string html = await (await client.GetAsync(path)).Content.ReadAsStringAsync();
+        Assert.Contains("Xác nhận hủy", WebUtility.HtmlDecode(html));
+        string form = Regex.Matches(html, "<form[^>]+>").Select(x => x.Value)
+            .Single(x => x.Contains("data-cancel-form", StringComparison.Ordinal));
+        string action = WebUtility.HtmlDecode(Regex.Match(form, "action=\"([^\"]+)\"").Groups[1].Value);
+        Assert.Equal(path + "/cancel", action);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(action,
+            new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
+        using HttpResponseMessage cancelled = await client.PostAsync(action,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["__RequestVerificationToken"] = WebUtility.HtmlDecode(Token().Match(html).Groups[1].Value) }));
+        Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
+        Assert.Equal(path, cancelled.Headers.Location?.ToString());
+        Assert.True(isolated.BookingApi.Cancelled);
+        string refreshed = WebUtility.HtmlDecode(await (await client.GetAsync(path)).Content.ReadAsStringAsync());
+        Assert.Contains("Đã hủy", refreshed);
+        Assert.DoesNotContain("data-cancel-form", refreshed);
+        Assert.DoesNotContain(FakeAccountApiClient.SecretToken, refreshed);
+    }
+
     private async Task Login(HttpClient client, string email)
     {
         string html = await (await client.GetAsync("/account/login")).Content.ReadAsStringAsync();

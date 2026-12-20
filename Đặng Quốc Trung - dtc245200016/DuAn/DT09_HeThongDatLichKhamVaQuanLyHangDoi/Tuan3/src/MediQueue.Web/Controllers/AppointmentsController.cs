@@ -8,11 +8,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MediQueue.Web.Controllers;
 
-[Authorize(Roles = "Patient"), Route("my-appointments")]
+[Authorize(Roles = "Patient,Doctor,Receptionist,Admin"), Route("my-appointments")]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class AppointmentsController(IAppointmentBookingApiClient api, IMvcAuthenticationService authentication) : Controller
 {
-    [HttpGet("confirm/{slotId:guid}")]
+    [HttpGet("confirm/{slotId:guid}"), Authorize(Roles = "Patient")]
     public async Task<IActionResult> Confirm(Guid slotId, CancellationToken ct)
     {
         AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
@@ -23,7 +23,7 @@ public sealed class AppointmentsController(IAppointmentBookingApiClient api, IMv
         { TimeSlotId = slotId, IdempotencyKey = Guid.NewGuid(), Preview = result.Value });
     }
 
-    [HttpPost("confirm", Name = "ConfirmAppointmentBooking"), ValidateAntiForgeryToken]
+    [HttpPost("confirm", Name = "ConfirmAppointmentBooking"), Authorize(Roles = "Patient"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Confirm(AppointmentConfirmationViewModel model, CancellationToken ct)
     {
         if (model.TimeSlotId == Guid.Empty || model.IdempotencyKey == Guid.Empty)
@@ -51,6 +51,34 @@ public sealed class AppointmentsController(IAppointmentBookingApiClient api, IMv
         if (session is null) return Expired();
         ApiClientResult<AppointmentBookingResponse> result = await api.GetAsync(session.AccessToken, id, ct);
         return result.Succeeded ? View(new AppointmentSuccessViewModel(result.Value!)) : Error(result.Problem!);
+    }
+
+    [HttpGet("")]
+    public async Task<IActionResult> Index([FromQuery] AppointmentQuery query, CancellationToken ct)
+    {
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return Expired();
+        ApiClientResult<AppointmentPage> result = await api.ListAsync(session.AccessToken, query, ct);
+        return result.Succeeded ? View(new AppointmentListViewModel(result.Value!, query)) : Error(result.Problem!);
+    }
+
+    [HttpPost("{id:guid}/cancel", Name = "CancelAppointment"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
+    {
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return Expired();
+        ApiClientResult result = await api.CancelAsync(session.AccessToken, id, ct);
+        if (result.Succeeded)
+        {
+            TempData["SuccessMessage"] = "Lịch khám đã được hủy.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (result.Problem!.StatusCode == HttpStatusCode.Unauthorized) return Expired();
+        if (result.Problem.StatusCode == HttpStatusCode.Forbidden) return RedirectToAction("AccessDenied", "Account");
+        if (result.Problem.IsUnavailable)
+            TempData["WarningMessage"] = "Chưa xác minh được kết quả hủy. Vui lòng kiểm tra lại trạng thái lịch trước khi thử lại.";
+        else TempData["WarningMessage"] = result.Problem.Detail;
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     private IActionResult Expired()

@@ -8,6 +8,7 @@ using MediQueue.Domain.Patients;
 using MediQueue.Domain.Rooms;
 using MediQueue.Domain.Scheduling;
 using MediQueue.Domain.Time;
+using MediQueue.Domain.Queues;
 using MediQueue.Infrastructure.Identity;
 using MediQueue.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
@@ -131,6 +132,63 @@ internal sealed class BookingSqlFixture : IAsyncDisposable
     public Guid SlotOne => slotIds[0];
     public Guid SlotTwo => slotIds[1];
 
+    public async Task<Guid> AppointmentIdAsync(Guid slotId)
+    {
+        await using MediQueueDbContext db = Context();
+        return await db.Appointments.Where(a => a.TimeSlotId == slotId).Select(a => a.Id).SingleAsync();
+    }
+
+    public async Task<MediQueue.Appointment.Api.Services.AccountServiceResult<MediQueue.Contracts.Appointments.AppointmentCancelled>>
+        CancelAsync(Guid userId, Guid appointmentId, IInterceptor? interceptor = null)
+    {
+        await using MediQueueDbContext db = Context(interceptor);
+        return await new AppointmentManagementService(db, TimeProvider.System)
+            .CancelAsync(Principal(userId), appointmentId, CancellationToken.None);
+    }
+
+    public async Task AssertCancellationAsync(Guid appointmentId, bool cancelled, int cancellationEvents)
+    {
+        await using MediQueueDbContext db = Context();
+        var appointment = await db.Appointments.AsNoTracking().SingleAsync(a => a.Id == appointmentId);
+        Assert.Equal(cancelled ? MediQueue.Domain.Appointments.AppointmentStatus.Cancelled :
+            MediQueue.Domain.Appointments.AppointmentStatus.PendingNumber, appointment.Status);
+        int booked = await db.TimeSlots.Where(s => s.Id == appointment.TimeSlotId).Select(s => s.BookedCount).SingleAsync();
+        int active = await db.Appointments.CountAsync(a => a.TimeSlotId == appointment.TimeSlotId &&
+            a.Status != MediQueue.Domain.Appointments.AppointmentStatus.Cancelled);
+        Assert.Equal(active, booked);
+        Assert.Equal(cancellationEvents, await db.OutboxMessages.CountAsync(o => o.CorrelationId == appointmentId &&
+            o.Type == "AppointmentCancelled"));
+        Assert.Equal(cancellationEvents, await db.AuditLogs.CountAsync(a => a.ResourceType == "Appointment" &&
+            a.ResourceId == appointmentId.ToString("D") && a.Action == "AppointmentCancelled"));
+    }
+
+    public async Task IssueTicketAsync(Guid appointmentId)
+    {
+        await using MediQueueDbContext db = Context();
+        var appointment = await db.Appointments.Include(a => a.TimeSlot).SingleAsync(a => a.Id == appointmentId);
+        DateOnly date = BusinessTime.GetVietnamServiceDate(appointment.TimeSlot.StartAtUtc);
+        var queue = new DailyQueue(Guid.NewGuid(), appointment.TimeSlot.DoctorId, date);
+        int number = queue.IssueNextNumber();
+        db.DailyQueues.Add(queue);
+        db.QueueTickets.Add(new QueueTicket(Guid.NewGuid(), queue.Id, queue.DoctorId, date,
+            appointmentId, number, DateTimeOffset.UtcNow));
+        appointment.MarkWaiting(DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task AssertTicketCancelledAsync(Guid appointmentId)
+    {
+        await using MediQueueDbContext db = Context();
+        var ticket = await db.QueueTickets.Include(t => t.DailyQueue)
+            .SingleAsync(t => t.AppointmentId == appointmentId);
+        Assert.Equal(QueueTicketStatus.Cancelled, ticket.Status);
+        Assert.Equal(1, ticket.QueueNumber);
+        Assert.Equal(1, ticket.DailyQueue.LastIssuedNumber);
+        Assert.Equal(2, ticket.DailyQueue.Version);
+        Assert.Single(await db.QueueTransitions.Where(t => t.QueueTicketId == ticket.Id).ToListAsync());
+        Assert.Single(await db.OutboxMessages.Where(o => o.CorrelationId == appointmentId && o.Type == "QueueChanged").ToListAsync());
+    }
+
     public static async Task<BookingSqlFixture> CreateAsync()
     {
         string raw = Environment.GetEnvironmentVariable("MEDIQUEUE_BOOKING_SQL_TEST_CONNECTION")!;
@@ -234,10 +292,13 @@ internal sealed class BookingSqlFixture : IAsyncDisposable
         await using MediQueueDbContext db = Context();
         TimeSlot slot = await db.TimeSlots.SingleAsync(s => s.Id == SlotOne);
         Assert.InRange(slot.BookedCount, 0, slot.Capacity);
-        Assert.Equal(slot.BookedCount, await db.Appointments.CountAsync(a => a.TimeSlotId == SlotOne));
-        Guid[] appointmentIds = await db.Appointments.Where(a => a.TimeSlotId == SlotOne)
+        Assert.Equal(slot.BookedCount, await db.Appointments.CountAsync(a => a.TimeSlotId == SlotOne &&
+            a.Status != MediQueue.Domain.Appointments.AppointmentStatus.Cancelled));
+        Guid[] appointmentIds = await db.Appointments.Where(a => a.TimeSlotId == SlotOne &&
+            a.Status != MediQueue.Domain.Appointments.AppointmentStatus.Cancelled)
             .Select(a => a.Id).ToArrayAsync();
-        Assert.Equal(slot.BookedCount, await db.OutboxMessages.CountAsync(o => appointmentIds.Contains(o.CorrelationId)));
+        Assert.Equal(slot.BookedCount, await db.OutboxMessages.CountAsync(o => appointmentIds.Contains(o.CorrelationId) &&
+            o.Type == nameof(MediQueue.Contracts.Appointments.TicketIssuanceRequested)));
     }
 
     private static ClaimsPrincipal Principal(Guid userId) =>
@@ -252,10 +313,18 @@ internal sealed class BookingSqlFixture : IAsyncDisposable
         string[] appointmentIdText = appointmentIds.Select(id => id.ToString("D")).ToArray();
         string[] slotIdText = slotIds.Select(id => id.ToString("D")).ToArray();
         db.OutboxMessages.RemoveRange(db.OutboxMessages.Where(o => appointmentIds.Contains(o.CorrelationId)));
+        Guid[] ticketIds = await db.QueueTickets.Where(t => appointmentIds.Contains(t.AppointmentId))
+            .Select(t => t.Id).ToArrayAsync();
+        Guid[] dailyIds = await db.QueueTickets.Where(t => appointmentIds.Contains(t.AppointmentId))
+            .Select(t => t.DailyQueueId).ToArrayAsync();
+        db.QueueTransitions.RemoveRange(db.QueueTransitions.Where(t => ticketIds.Contains(t.QueueTicketId)));
         db.IdempotencyRequests.RemoveRange(db.IdempotencyRequests.Where(x => userIds.Contains(x.UserId)));
         db.AuditLogs.RemoveRange(db.AuditLogs.Where(x =>
             (x.ResourceType == "Appointment" && appointmentIdText.Contains(x.ResourceId)) ||
             (x.ResourceType == "TimeSlot" && slotIdText.Contains(x.ResourceId))));
+        db.QueueTickets.RemoveRange(db.QueueTickets.Where(t => ticketIds.Contains(t.Id)));
+        await db.SaveChangesAsync();
+        db.DailyQueues.RemoveRange(db.DailyQueues.Where(q => dailyIds.Contains(q.Id)));
         db.Appointments.RemoveRange(db.Appointments.Where(a => slotIds.Contains(a.TimeSlotId)));
         await db.SaveChangesAsync();
         db.TimeSlots.RemoveRange(db.TimeSlots.Where(s => slotIds.Contains(s.Id)));

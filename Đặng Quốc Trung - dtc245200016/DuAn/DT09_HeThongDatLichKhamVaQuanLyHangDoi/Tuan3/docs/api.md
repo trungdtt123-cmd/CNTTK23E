@@ -249,27 +249,28 @@ API phụ trợ màn xác nhận: Patient-only, trả tên Patient, liên hệ, 
 }
 ```
 
-Response `200`, `401/403`, `404`. 04.5 chỉ cho Patient xem lịch của chính mình; tài nguyên không thuộc ownership trả `404`. Đây là GET tối thiểu cho màn xác nhận, chưa thay thế module quản lý lịch 04.6.
+Response `200`, `401/403`, `404`. Từ 04.6, Patient xem lịch của mình; Doctor xem lịch của mình; Receptionist/Admin xem lịch trong một cơ sở. Ngoài scope trả `404`. DTO còn có `patientName` cho nhân viên, `roomLocation`, `createdAtUtc`, `cancelledAtUtc`, `canCancel`; không trả entity hoặc thông tin Identity. `canCancel` do server tính lại ở thời điểm đọc, thao tác DELETE vẫn kiểm tra lại trong transaction.
 
-### `DELETE /appointments/{id}` — dự kiến 04.6, chưa triển khai
+### `DELETE /appointments/{id}`
 
-Body không bắt buộc; nếu cần lý do có thể dùng:
-
-```json
-{ "reason": "Thay đổi kế hoạch" }
-```
+Không có body. Patient hủy lịch của mình; Receptionist hỗ trợ hủy lịch trong một cơ sở theo quy tắc nghiệp vụ đã duyệt. Doctor/Admin chỉ đọc trong 04.6.
 
 - `204`: hủy thành công hoặc đã hủy trước đó (idempotent).
+- `401/403`: thiếu xác thực hoặc vai trò không có quyền.
 - `404`: không tồn tại/không thuộc scope theo policy.
-- `409`: đã tới `Slot.StartAt` hoặc trạng thái không còn là `PendingNumber/Waiting`.
+- `409`: đã tới `Slot.StartAt`, đã check-in, trạng thái không còn là `PendingNumber/Waiting` hoặc xung đột cập nhật.
 
-Nếu lịch đã có QueueNumber, hủy không làm giảm counter và không tái sử dụng số đó.
+Hủy dùng transaction `Serializable`: `Appointment → Cancelled`, `TimeSlot.BookedCount` giảm một, QueueTicket Waiting chuyển Cancelled nếu tồn tại, tăng `DailyQueue.Version`, ghi QueueTransition, AuditLog và Outbox. Slot đóng không tự mở lại; Capacity không đổi. Không giảm DailyQueue counter hoặc tái sử dụng QueueNumber. Outbox `TicketIssuanceRequested` cũ không bị xóa; Worker tương lai phải kiểm tra lại trạng thái Appointment trước khi cấp số.
+
+### `GET /appointments`
+
+Danh sách `200` có `items`, `totalCount`, `page`, `pageSize`. Bộ lọc: `from`, `to`, `status`, `doctorId`, `departmentId`, `roomId`, `search`, `timeline=upcoming|history`, `page`, `pageSize` (tối đa 50). `upcoming` lấy lịch active chưa đến giờ; `history` lấy lịch đã qua hoặc đã kết thúc/hủy/vắng mặt. Áp scope theo vai trò trước khi lọc/đếm/phân trang; Patient chỉ thấy của mình, Doctor chỉ thấy lịch của mình, Receptionist/Admin xem trong một cơ sở. Khoảng ngày nếu có hai đầu không vượt 366 ngày. Sắp xếp theo giờ khám giảm dần và ID để ổn định. Không có PatientId trong filter.
 
 ### API mở rộng về Appointment
 
 | Method | Route | Quyền | Mục đích |
 |---|---|---|---|
-| GET | `/appointments?fromDate=&toDate=&status=&page=` | Authenticated, scoped | Danh sách/lịch sử |
+| GET | `/appointments?from=&to=&status=&page=` | Authenticated, scoped | Danh sách/lịch sử |
 | GET | `/patients?search=` | Receptionist, Admin | Tìm Patient để hỗ trợ; dữ liệu tối thiểu |
 | POST | `/appointments/{id}/check-in` | Receptionist | Ghi nhận tiếp nhận; không đổi trạng thái/cấp số |
 

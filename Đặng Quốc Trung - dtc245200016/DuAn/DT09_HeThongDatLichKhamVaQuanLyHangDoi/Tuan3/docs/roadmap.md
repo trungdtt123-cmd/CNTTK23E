@@ -18,18 +18,16 @@ Tuần 1 nằm tại `Tuan1`, đã hoàn tất nền tảng đến commit nguồ
 | Tuần 1 / `Tuan1` | Phân tích, thiết kế và nền tảng | 9 project .NET 10; MVC/API host; Domain/EF/Identity persistence; InitialCreate | Đã hoàn thành: build/test/smoke và schema được xác minh |
 | Tuần 2 / `Tuan2` | Identity, Authentication, Authorization, dashboard và danh mục | JWT API, MVC Cookie, 4 dashboard; quản lý User, Department, Room, Doctor và Patient | Role + ownership, CSRF/session, concurrency và không lộ token được kiểm thử |
 | Tuần 3 / `Tuan3` | Hoàn thiện luồng đặt lịch và hàng đợi phân tán theo `04.1`–`04.14` | Lịch/slot, sáu API, outbox + RabbitMQ, Queue Worker, queue commands, SignalR và UI bốn Actor | Capacity/concurrency/idempotency, authorization, redelivery, group auth và end-to-end có test |
-
-Tiến độ 04.2: module lịch định kỳ có API/MVC và kiểm thử không ghi database chính. Kiểm chứng concurrency SQL Server cần môi trường test cô lập.
-
-Tiến độ 04.3: TimeSlot theo ngày có preview, generation, capacity và mở/đóng. Chưa kiểm chứng ghi đồng thời trên SQL Server cô lập.
-
-Tiến độ 04.5: Patient đã có tra cứu bác sĩ/slot, đặt lịch `POST /appointments` và GET chi tiết tối thiểu `GET /appointments/{id}`. Route và MVC đã có test với service giả; transaction/overbooking trên SQL Server test cô lập, RabbitMQ và browser visual QA vẫn NOT VERIFIED hoặc chưa triển khai. Hủy lịch và queue snapshot thuộc giai đoạn sau.
 | Tuần 4 / `Tuan4` | Ổn định sau luồng Tuần 3 | Sửa lỗi tích hợp, bổ sung edge case và hoàn thiện minh chứng còn thiếu | Regression sạch, không làm yếu assertion hoặc thay đổi quy tắc đã chốt |
 | Tuần 5 / `Tuan5` | Độ tin cậy messaging | Recovery outbox/inbox, retry/DLQ, quan sát và vận hành Windows | Redelivery không cấp trùng; sự cố tạm thời có đường phục hồi |
 | Tuần 6 / `Tuan6` | Realtime và trải nghiệm hàng đợi | Tối ưu snapshot/reconnect, queue version và UX theo Role | Không lộ dữ liệu Patient khác; reconnect không mất trạng thái |
 | Tuần 7 / `Tuan7` | Hoàn thiện chức năng và UI/UX | Luồng end-to-end; responsive UI; trạng thái loading/empty/error | Đủ 4 Actor và 8 yêu cầu cốt lõi; UI không thay backend auth |
 | Tuần 8 / `Tuan8` | Kiểm thử, bảo mật và tối ưu | Concurrency, idempotency, authorization, performance, hardening | Regression sạch; không secret/PII; recovery paths được kiểm tra |
 | Tuần 9 / `Tuan9` | Báo cáo và bảo vệ | Tài liệu chạy Windows; demo script; báo cáo/traceability | Build/test sạch; minh chứng thật; tài liệu nhất quán |
+
+Tiến độ 04.2–04.3: lịch định kỳ và TimeSlot theo ngày có API/MVC. Kiểm chứng concurrency SQL Server cần môi trường test cô lập.
+
+Tiến độ 04.4–04.6: Patient đã có tra cứu bác sĩ/slot, đặt lịch và hủy lịch; bốn Role có danh sách/chi tiết scoped. Route/MVC test chạy trên host giả lập; SQL Server concurrency và browser visual QA vẫn NOT VERIFIED. Queue snapshot thuộc giai đoạn sau.
 
 ## 3. Truy vết tám nhóm baseline cốt lõi
 
@@ -46,7 +44,7 @@ Các nhóm dưới đây là baseline bắt buộc được cung cấp trong Pro
 | Notification Service đẩy SignalR | Tuần 3: 04.11 |
 | Tra cứu Appointment/queue có phân quyền | Tuần 3: 04.6, 04.9, 04.12–04.13 |
 
-Sáu REST API tối thiểu có trong `api.md`: ba route đầu đã triển khai tới 04.5; GET Appointment chi tiết mới ở mức tối thiểu phục vụ xác nhận. DELETE Appointment và GET queue chưa triển khai. Kiểm thử SQL Server thật cho luồng ghi chưa có kết quả.
+Sáu REST API tối thiểu có trong `api.md`: `GET /doctors`, `GET /doctors/{id}/slots`, `POST /appointments`, `GET /appointments/{id}` và `DELETE /appointments/{id}` đã có route và test qua host giả lập (5/6). `GET /queues/{doctorId}` chưa triển khai. Kiểm thử SQL Server thật cho luồng ghi chưa có kết quả.
 
 ## 4. Chiến lược kiểm thử tăng dần
 

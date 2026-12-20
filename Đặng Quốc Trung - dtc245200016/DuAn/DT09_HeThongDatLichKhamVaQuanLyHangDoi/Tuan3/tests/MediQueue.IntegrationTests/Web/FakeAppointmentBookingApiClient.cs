@@ -11,6 +11,7 @@ public sealed class FakeAppointmentBookingApiClient : IAppointmentBookingApiClie
     public Guid? LastKey { get; private set; }
     public bool FailBooking { get; set; }
     public bool Unavailable { get; set; }
+    public bool Cancelled { get; private set; }
 
     public Task<ApiClientResult<AppointmentBookingPreview>> PreviewAsync(string token, Guid slotId, CancellationToken ct) =>
         Task.FromResult(Unavailable
@@ -29,5 +30,17 @@ public sealed class FakeAppointmentBookingApiClient : IAppointmentBookingApiClie
 
     public Task<ApiClientResult<AppointmentBookingResponse>> GetAsync(string token, Guid appointmentId, CancellationToken ct) =>
         Task.FromResult(ApiClientResult<AppointmentBookingResponse>.Success(new(appointmentId, Guid.NewGuid(),
-            "Bác sĩ An", "Nội khoa", "Phòng 101", SlotId, new(2027, 1, 4), new(8, 0), new(8, 30), "PendingNumber", null)));
+            "Bác sĩ An", "Nội khoa", "Phòng 101", SlotId, new(2027, 1, 4), new(8, 0), new(8, 30),
+            Cancelled ? "Cancelled" : "PendingNumber", null, CanCancel: !Cancelled)));
+
+    public Task<ApiClientResult<AppointmentPage>> ListAsync(string token, AppointmentQuery query, CancellationToken ct) =>
+        Task.FromResult(ApiClientResult<AppointmentPage>.Success(new AppointmentPage(
+            [GetAsync(token, AppointmentId, ct).Result.Value!], 1, query.Page, query.PageSize)));
+
+    public Task<ApiClientResult> CancelAsync(string token, Guid appointmentId, CancellationToken ct)
+    {
+        if (Unavailable) return Task.FromResult(ApiClientResult.Failure(ApiProblem.Unavailable()));
+        Cancelled = true;
+        return Task.FromResult(ApiClientResult.Success());
+    }
 }

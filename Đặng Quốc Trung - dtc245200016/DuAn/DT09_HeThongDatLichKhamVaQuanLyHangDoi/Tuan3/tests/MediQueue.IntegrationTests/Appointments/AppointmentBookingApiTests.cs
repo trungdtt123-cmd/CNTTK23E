@@ -64,6 +64,23 @@ public sealed class AppointmentBookingApiTests : IClassFixture<AppointmentBookin
     }
 
     [Fact]
+    public async Task Required_list_and_delete_routes_enforce_authentication_and_scope()
+    {
+        using HttpClient anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/appointments")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.DeleteAsync($"/appointments/{Guid.NewGuid():D}")).StatusCode);
+        using HttpClient patient = Client("Patient", Guid.NewGuid());
+        using HttpResponseMessage created = await Post(patient, AppointmentBookingApiFactory.OpenSlot, Guid.NewGuid());
+        Guid id = (await created.Content.ReadFromJsonAsync<AppointmentBookingResponse>())!.AppointmentId;
+        Assert.Equal(HttpStatusCode.OK, (await patient.GetAsync("/appointments?page=1&pageSize=20")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await patient.DeleteAsync($"/appointments/{id:D}")).StatusCode);
+        using HttpClient other = Client("Patient", Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"/appointments/{id:D}")).StatusCode);
+        using HttpClient doctor = Client("Doctor");
+        Assert.Equal(HttpStatusCode.Forbidden, (await doctor.DeleteAsync($"/appointments/{id:D}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Same_key_replays_and_different_payload_conflicts_without_cross_user_leak()
     {
         Guid key = Guid.NewGuid();
@@ -132,7 +149,10 @@ public sealed class AppointmentBookingApiFactory : WebApplicationFactory<ApiAppl
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IAppointmentBookingService>();
-            services.AddSingleton<IAppointmentBookingService, FakeAppointmentBookingService>();
+            services.RemoveAll<IAppointmentManagementService>();
+            services.AddSingleton<FakeAppointmentBookingService>();
+            services.AddSingleton<IAppointmentBookingService>(sp => sp.GetRequiredService<FakeAppointmentBookingService>());
+            services.AddSingleton<IAppointmentManagementService, FakeAppointmentManagementService>();
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = DashboardTestAuthenticationHandler.TestScheme;
@@ -165,7 +185,7 @@ internal sealed class FakeAppointmentBookingService : IAppointmentBookingService
         bookings[(actor, key)] = (request.TimeSlotId, response);
         return Task.FromResult(AccountServiceResult<AppointmentBookingResponse>.Success(response));
     }
-    public Task<AccountServiceResult<AppointmentBookingResponse>> GetAsync(ClaimsPrincipal user, Guid id, CancellationToken ct)
+    public Task<AccountServiceResult<AppointmentBookingResponse>> FindBookedAsync(ClaimsPrincipal user, Guid id, CancellationToken ct)
     {
         Guid actor = Guid.Parse(user.FindFirstValue("sub")!);
         AppointmentBookingResponse? result = bookings.Where(x => x.Key.User == actor)
@@ -176,4 +196,23 @@ internal sealed class FakeAppointmentBookingService : IAppointmentBookingService
     }
     private static Task<AccountServiceResult<AppointmentBookingResponse>> Fail(int status) =>
         Task.FromResult(AccountServiceResult<AppointmentBookingResponse>.Failure(new(status, "Không khả dụng", "Không thể đặt lịch.")));
+}
+
+internal sealed class FakeAppointmentManagementService(FakeAppointmentBookingService booking) : IAppointmentManagementService
+{
+    public async Task<AccountServiceResult<AppointmentBookingResponse>> GetAsync(ClaimsPrincipal user, Guid id, CancellationToken ct) =>
+        await booking.FindBookedAsync(user, id, ct);
+
+    public Task<AccountServiceResult<AppointmentPage>> ListAsync(ClaimsPrincipal user, AppointmentQuery query, CancellationToken ct) =>
+        Task.FromResult(AccountServiceResult<AppointmentPage>.Success(new AppointmentPage([], 0, query.Page, query.PageSize)));
+
+    public async Task<AccountServiceResult<AppointmentCancelled>> CancelAsync(ClaimsPrincipal user, Guid id, CancellationToken ct)
+    {
+        if (!user.IsInRole("Patient"))
+            return AccountServiceResult<AppointmentCancelled>.Failure(new(403, "Không có quyền", "Không được hủy."));
+        var found = await booking.FindBookedAsync(user, id, ct);
+        return found.Succeeded
+            ? AccountServiceResult<AppointmentCancelled>.Success(new(id, false))
+            : AccountServiceResult<AppointmentCancelled>.Failure(found.Error!);
+    }
 }

@@ -36,7 +36,7 @@ Lịch áp dụng theo thứ trong tuần, theo giờ Việt Nam. Khoảng giờ
 | BR-APT-04 | Patient không có hai Appointment active chồng thời gian | Truy vấn overlap với `SERIALIZABLE` range lock/khóa theo Patient; integration test concurrent |
 | BR-APT-05 | Capacity phải lớn hơn 0; `BookedCount` nằm trong `[0, Capacity]` | Check constraint và domain validation |
 | BR-APT-06 | Hủy hợp lệ giải phóng đúng một chỗ | State transition có điều kiện trong cùng transaction; hủy lặp là no-op |
-| BR-APT-07 | Chỉ hủy trước `Slot.StartAt` khi chưa phục vụ | Chỉ `PendingNumber`/`Waiting` được chuyển `Cancelled`; so sánh theo giờ Việt Nam |
+| BR-APT-07 | Chỉ hủy trước `Slot.StartAt` khi chưa phục vụ và chưa check-in | Chỉ `PendingNumber`/`Waiting` được chuyển `Cancelled`; so sánh instant UTC tương ứng giờ Việt Nam; `CheckedInAtUtc` phải null |
 | BR-APT-08 | Receptionist thao tác hộ phải chỉ rõ Patient và người thực hiện | `PatientUserId`, `CreatedByUserId`, audit log |
 | BR-APT-09 | Check-in chỉ là thông tin tiếp nhận | Ghi `CheckedInAtUtc/CheckedInByUserId`; không đổi trạng thái và không quyết định cấp số |
 
@@ -47,6 +47,8 @@ existing.StartAt < requested.EndAt AND requested.StartAt < existing.EndAt
 ```
 
 Chỉ Appointment ở trạng thái giữ chỗ (`PendingNumber`, `Waiting`, `Serving`) tham gia kiểm tra trùng.
+
+Từ 04.6, Patient chỉ đọc/hủy lịch của mình, Doctor chỉ đọc lịch của mình; Receptionist tra cứu và hỗ trợ hủy trong một cơ sở theo quyết định Actor đã chốt; Admin tra cứu, không hủy trong giai đoạn này. Hủy lặp sau khi đã `Cancelled` trả thành công mà không giảm `BookedCount`, không ghi thêm AuditLog/Outbox/QueueTransition. Hủy Waiting có QueueTicket thì ticket đổi sang `Cancelled`, tăng `DailyQueue.Version` và ghi QueueTransition trong cùng transaction. Số đã cấp và `DailyQueue.LastIssuedNumber` giữ nguyên. Slot đã đóng không tự mở lại. Worker tương lai phải đọc lại Appointment và bỏ qua yêu cầu cấp số của lịch đã hủy.
 
 ## 3. Quy tắc cấp số và hàng đợi
 

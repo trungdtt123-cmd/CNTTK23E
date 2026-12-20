@@ -311,6 +311,8 @@ Các tiến trình Web, API, Worker và Notification chạy độc lập trên W
 
 ## 12. Cấu hình và observability
 
+Module Appointment 04.6 áp dụng scope theo Identity trong API trước filter/count/pagination; MVC chỉ chuyển lệnh hủy qua POST có antiforgery rồi typed client gửi DELETE với JWT phía server. Service hủy dùng transaction SQL `Serializable` và EF `rowversion`: cập nhật Appointment, TimeSlot, QueueTicket/QueueTransition nếu có, AuditLog và Outbox nguyên tử. Outbox type `AppointmentCancelled` được ghi cho lần hủy đầu; type `QueueChanged` chỉ được ghi khi ticket Waiting thực sự đổi trạng thái. Đây là message bền vững chờ dispatcher, chưa phải RabbitMQ publication. Query dùng `AsNoTracking`, projection và phân trang trong SQL. Không đổi schema ở 04.6.
+
 - Connection string, RabbitMQ credentials và JWT signing key đặt ở User Secrets/biến môi trường, không commit.
 - Structured log tối thiểu: `CorrelationId`, `UserId` (không PII thừa), `AppointmentId`, `MessageId`, `QueueVersion`.
 - Health endpoint liveness tối giản đã có cho API/Web/Notification; readiness kiểm tra SQL/RabbitMQ chỉ bổ sung khi các tích hợp đó được triển khai thật.

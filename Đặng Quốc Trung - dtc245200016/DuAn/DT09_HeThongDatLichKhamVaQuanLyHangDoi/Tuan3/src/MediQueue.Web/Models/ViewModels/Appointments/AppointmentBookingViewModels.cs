@@ -11,3 +11,5 @@ public sealed class AppointmentConfirmationViewModel
 }
 
 public sealed record AppointmentSuccessViewModel(AppointmentBookingResponse Appointment);
+
+public sealed record AppointmentListViewModel(AppointmentPage Page, AppointmentQuery Query);

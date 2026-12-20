@@ -18,6 +18,40 @@ public sealed class AppointmentBookingApiClient(HttpClient http) : IAppointmentB
     public Task<ApiClientResult<AppointmentBookingResponse>> GetAsync(string token, Guid appointmentId, CancellationToken ct) =>
         SendAsync<AppointmentBookingResponse>(HttpMethod.Get, $"appointments/{appointmentId:D}", token, null, null, ct);
 
+    public Task<ApiClientResult<AppointmentPage>> ListAsync(string token, AppointmentQuery query, CancellationToken ct)
+    {
+        var fields = new Dictionary<string, string?>
+        {
+            ["from"] = query.From?.ToString("yyyy-MM-dd"),
+            ["to"] = query.To?.ToString("yyyy-MM-dd"),
+            ["status"] = query.Status,
+            ["doctorId"] = query.DoctorId?.ToString("D"),
+            ["departmentId"] = query.DepartmentId?.ToString("D"),
+            ["roomId"] = query.RoomId?.ToString("D"),
+            ["search"] = query.Search,
+            ["page"] = query.Page.ToString(),
+            ["pageSize"] = query.PageSize.ToString(),
+            ["timeline"] = query.Timeline
+        };
+        string url = "appointments?" + string.Join("&", fields.Where(x => x.Value is not null)
+            .Select(x => $"{Uri.EscapeDataString(x.Key)}={Uri.EscapeDataString(x.Value!)}"));
+        return SendAsync<AppointmentPage>(HttpMethod.Get, url, token, null, null, ct);
+    }
+
+    public async Task<ApiClientResult> CancelAsync(string token, Guid appointmentId, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"appointments/{appointmentId:D}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            return response.IsSuccessStatusCode ? ApiClientResult.Success() :
+                ApiClientResult.Failure(await ApiProblemReader.ReadAsync(response, ct));
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !ct.IsCancellationRequested)
+        { return ApiClientResult.Failure(ApiProblem.Unavailable()); }
+    }
+
     private async Task<ApiClientResult<T>> SendAsync<T>(HttpMethod method, string url, string token,
         CreateAppointmentRequest? body, Guid? key, CancellationToken ct)
     {

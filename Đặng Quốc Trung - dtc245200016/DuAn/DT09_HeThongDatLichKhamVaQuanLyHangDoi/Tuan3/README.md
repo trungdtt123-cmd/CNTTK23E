@@ -19,7 +19,7 @@ Tuần 3 kế thừa `361` tệp tracked từ commit `3669b69` của nhánh `ori
 - Tìm kiếm, lọc, sắp xếp, phân trang, validation, audit và kiểm soát cập nhật đồng thời ở các module đã triển khai.
 - Giao diện MVC responsive, có trạng thái loading/empty/error và hỗ trợ reduced motion.
 
-Lịch làm việc định kỳ có trong 04.2; 04.3 bổ sung sinh khung giờ; 04.4 có tra cứu bác sĩ và slot còn chỗ. 04.5 bổ sung Patient đặt lịch qua `POST /appointments`, xem lịch vừa tạo qua `GET /appointments/{id}` và màn xác nhận MVC. Appointment mới ở `PendingNumber`; outbox yêu cầu cấp số được ghi cùng transaction. Hủy lịch, RabbitMQ dispatcher, Queue Worker cấp số và SignalR chưa triển khai. SQL Server concurrency test trên database cô lập chưa được phép/chưa chạy. Kế hoạch tại [docs/week03-plan.md](docs/week03-plan.md).
+Lịch làm việc định kỳ có trong 04.2; 04.3 bổ sung sinh khung giờ; 04.4 có tra cứu bác sĩ và slot còn chỗ. 04.5 bổ sung Patient đặt lịch qua `POST /appointments`; 04.6 bổ sung danh sách, chi tiết và hủy lịch có phân quyền qua `GET /appointments`, `GET /appointments/{id}`, `DELETE /appointments/{id}` cùng giao diện MVC. Appointment mới ở `PendingNumber`; outbox yêu cầu cấp số được ghi cùng transaction. Hủy hợp lệ chỉ trước giờ slot và trước check-in, hoàn trả một chỗ đúng một lần. RabbitMQ dispatcher, Queue Worker cấp số và SignalR chưa triển khai. SQL Server concurrency test trên database cô lập chưa được phép/chưa chạy. Kế hoạch tại [docs/week03-plan.md](docs/week03-plan.md).
 
 ## Công nghệ và kiến trúc
 
