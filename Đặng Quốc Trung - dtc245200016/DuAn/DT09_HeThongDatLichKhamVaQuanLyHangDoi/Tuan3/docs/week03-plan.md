@@ -67,10 +67,10 @@ Các giới hạn xuyên suốt:
 
 ### 04.7 — RabbitMQ và outbox dispatcher
 
-- Tiền kiểm và xin phép trước khi cài RabbitMQ/Erlang native trên Windows.
-- Cấu hình connection bằng User Secrets/biến môi trường; định nghĩa exchange/queue/routing, retry giới hạn và DLQ.
-- Dispatcher publish outbox an toàn, có observability nhưng không log secret/PII.
-- Gate: broker health, publish confirm và recovery sau lỗi tạm thời.
+- Prompt 04.7.1 đã cài Erlang/OTP 28.5 và RabbitMQ Native 4.4.2 riêng cho MediQueue; service `MediQueueRabbitMQ`, node `mediqueue@localhost`, AMQP 5673 và Management 15673 chỉ trên loopback. Container Docker Bài 6 giữ nguyên cổng 5672/15672.
+- Đã thêm cấu hình User Secrets/biến môi trường, topology durable, DLQ cho queue cấp số, publisher confirm/mandatory và retry backoff.
+- Đã thêm dispatcher với SQL application lock, log mã lỗi không chứa secret/PII; mặc định tắt. Chi tiết tại [rabbitmq-outbox.md](rabbitmq-outbox.md).
+- Gate broker topology, publish confirm, mandatory return, sai credential/vhost và cổng lỗi: **PASS** qua 3 real integration test trên `mediqueue-test`. Gate SQL outbox end-to-end và recovery bằng restart: **NOT VERIFIED**, vì chưa có database test cô lập được phép ghi. Dispatcher trên `MediQueue` vẫn tắt.
 
 ### 04.8 — Queue Worker cấp số
 

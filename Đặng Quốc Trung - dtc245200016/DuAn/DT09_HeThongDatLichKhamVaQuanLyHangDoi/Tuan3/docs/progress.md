@@ -1,5 +1,26 @@
 # Nhật ký tiến độ MediQueue
 
+### 2026-12-20 — Prompt 04.7.1: RabbitMQ native Windows và kiểm thử broker thật
+
+- Đúng nhánh `duan-tuan3-dtc245200016`, HEAD `55f9bc3`; các thay đổi 04.7 chưa commit được giữ nguyên. Không chỉnh Bai1–Bai6/Tuan1/Tuan2 hoặc Docker Bài 6.
+- Tiền kiểm Windows: Windows 11 64-bit, PowerShell 5.1, không có Erlang/RabbitMQ native; container `edusubmit-rabbitmq` chạy trên 5672/15672, cổng MediQueue dự kiến trống. Đã cài Erlang/OTP 28.5 và RabbitMQ 4.4.2 từ nguồn chính thức, xác minh SHA-256. Dùng ZIP để cấu hình trước khi tạo service, tránh chiếm cổng Bài 6. Chi tiết tại [rabbitmq-native-windows.md](rabbitmq-native-windows.md).
+- Service `MediQueueRabbitMQ` đang Running với node `mediqueue@localhost`; AMQP 127.0.0.1:5673, Management 127.0.0.1:15673, EPMD/distribution chỉ trên loopback. Đã xử lý lỗi `no_epmd_port` do hostname Windows phân giải IP LAN trong khi EPMD nghe loopback. Dữ liệu node cũ được giữ nguyên. Docker Bài 6 không bị thao tác.
+- Plugin Management, vhost `mediqueue`/`mediqueue-test`, user `mediqueue_admin`/`mediqueue_app`/`mediqueue_test` và quyền cô lập đã xác minh. Mật khẩu được tạo ngẫu nhiên và lưu DPAPI ngoài Git; mật khẩu app cũng ở .NET User Secrets. `appsettings.Development.json` trỏ native broker, Dispatcher vẫn tắt.
+- Real broker integration tests **3 PASS/0 FAIL**: topology, publish ba message tổng hợp có confirm và properties đúng, mandatory return, từ chối sai mật khẩu/sai vhost và lỗi cổng không hoạt động. Không ACK message ở vhost nghiệp vụ, không ghi SQL. Build sau test PASS 0 error/5 NU1900.
+- Restore PASS; build PASS 0 error/5 cảnh báo `NU1900` do NuGet advisory endpoint không truy cập được; unit **67 PASS**, integration mặc định **181 PASS/18 SKIPPED/0 FAIL**, ba real broker test opt-in **3 PASS**. Format verification và `git diff --check` PASS. Bốn queue test durable đều có Ready/Unacked bằng 0 sau test; vhost `mediqueue` chưa có topology vì Dispatcher vẫn tắt.
+- HTTP liveness API/Web đều trả 200 khi chạy trực tiếp DLL từ output riêng. Trang Login/Find Doctors qua HTTP trả 500 do chính sách antiforgery SecurePolicy=Always, vì không có HTTPS development certificate hợp lệ (`dotnet dev-certs https --check` FAIL). Chưa trust cert mới và không hạ chính sách bảo mật; HTTPS UI smoke **NOT VERIFIED**. EventLog/DPAPI không gây lỗi tại bước liveness này.
+- SQL outbox end-to-end, broker restart/recovery, UI HTTPS và Dispatcher trên `MediQueue` thật vẫn **NOT VERIFIED** vì thiếu database test cô lập được phép ghi và chứng chỉ HTTPS hợp lệ. Không bật Dispatcher, không chạy Migration hoặc Prompt 04.8. Bước tiếp theo của người dùng: kiểm tra backlog SQL chỉ đọc, trust dev cert theo quy trình máy cá nhân nếu muốn smoke HTTPS, rồi chủ động nghiệm thu Dispatcher theo [hướng dẫn](rabbitmq-outbox.md).
+
+### 2026-12-20 — Prompt 04.7: RabbitMQ và outbox dispatcher
+
+- Baseline: nhánh `duan-tuan3-dtc245200016`, HEAD `55f9bc3` (04.6 đã commit), tracked/staged clean trước khi sửa. Untracked ngoài Tuan3 giữ nguyên.
+- Đã bổ sung RabbitMQ.Client 7.2.2, topology durable, command cấp số, event đổi hàng đợi/hủy lịch, DLX/DLQ cấp số, publisher confirm/mandatory/persistent, validation payload, retry backoff và SQL session application lock phối hợp nhiều dispatcher. `OutboxDispatcher` mặc định tắt, không gửi dữ liệu thật khi khởi động API. `GET /health/dependencies` có trạng thái SQL/broker/dispatcher. Xem [rabbitmq-outbox.md](rabbitmq-outbox.md).
+- Unit/integration dùng fake publisher để kiểm tra thành công, nack/return/timeout, định dạng sai, retry, cancellation và lỗi lưu SQL sau confirm. **Chưa** có Queue Worker, consumer, SignalR; broker thật và SQL outbox end-to-end **NOT VERIFIED**.
+- Môi trường: cổng RabbitMQ localhost hiện thuộc `com.docker.backend`; không xác minh dịch vụ RabbitMQ/Erlang native. Không dùng Docker, không cài phần mềm hệ thống, không tạo vhost/user, không bật dispatcher và không thay database/schema.
+- Còn lại trước nghiệm thu broker thật: người vận hành cung cấp RabbitMQ native, vhost/user riêng và môi trường test cô lập; kiểm tra topology, publisher confirm, mandatory return, ngắt/phục hồi và backlog. Không chạy trên database MediQueue thật. 04.8 chưa bắt đầu.
+- Restore PASS; build PASS (0 error, 5 `NU1900` do NuGet advisory endpoint không truy cập được); unit 67 PASS/0 FAIL; integration 181 PASS/0 FAIL/15 SKIPPED; format verification PASS; `git diff --check`, UTF-8 và liên kết nội bộ PASS. Test fake không thay thế broker/SQL end-to-end.
+- Smoke bằng DLL: host khởi động với dispatcher tắt và cấu hình thử giả. HTTP `/health` **FAIL trong sandbox** vì ASP.NET Core logging tới Windows EventLog không có quyền, tạo exception sau cảnh báo HTTPS redirection; Data Protection key cũ cũng không giải mã được bằng DPAPI trong phiên này. Không sửa chính sách HTTPS, EventLog hay key ring. HTTPS/browser/SQL thật **NOT VERIFIED**.
+
 ### 2026-12-20 — Prompt 04.5.1: sửa đường gửi form đặt lịch
 
 - Nguyên nhân đã tái hiện bằng MVC integration test: `asp-action="Confirm"` chọn route GET có `slotId` từ URL hiện hành và render `action="/my-appointments/confirm/{slotId}"`; route này chỉ nhận GET. POST vào đó trả `405 Method Not Allowed`, chưa gọi typed API client. Test 04.5 cũ POST thủ công vào `/my-appointments/confirm` nên không phát hiện.

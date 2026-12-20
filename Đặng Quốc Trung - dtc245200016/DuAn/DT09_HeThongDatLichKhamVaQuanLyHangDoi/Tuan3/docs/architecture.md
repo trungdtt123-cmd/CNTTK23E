@@ -217,9 +217,9 @@ sequenceDiagram
     C->>API: GET snapshot khi reconnect/version gap
 ```
 
-## 7. RabbitMQ topology dự kiến
+## 7. RabbitMQ topology v1
 
-> **Đề xuất:** tên cụ thể cần xác nhận khi triển khai; semantic dưới đây là bắt buộc.
+Topology durable cho publisher đã được định nghĩa trong mã 04.7 để khai báo khi kết nối vhost `mediqueue`. Prompt 04.7.1 đã xác minh broker RabbitMQ Native Windows trên 127.0.0.1:5673 và ba real integration test trên vhost cô lập `mediqueue-test`. Dispatcher mặc định tắt; consumer và SQL outbox end-to-end chưa xác minh. Xem [hướng dẫn RabbitMQ/outbox](rabbitmq-outbox.md) và [cấu hình Windows](rabbitmq-native-windows.md).
 
 ```mermaid
 flowchart LR
@@ -233,9 +233,13 @@ flowchart LR
     Worker -->|queue.changed.v1| EXE
     EXE --> NQ[[mediqueue.notification.queue-changed.v1]]
     NQ --> Notify[Notification.Service]
+    API -->|appointment.cancelled.v1| EXE
+    EXE --> ACQ[[mediqueue.notification.appointment-cancelled.v1]]
 ```
 
-### Message envelope chung
+### Message envelope thiết kế
+
+Ví dụ dưới đây là thiết kế tổng quát cho consumer tương lai. Payload 04.7 hiện dùng JSON của các record trong `MediQueue.Contracts.Appointments` với các thuộc tính PascalCase ở mức gốc (`MessageId`, `CorrelationId`, `Version`, ...); không bọc thêm trường `payload`.
 
 ```json
 {
@@ -261,7 +265,7 @@ flowchart LR
 
 ## 8. Delivery guarantee, outbox và inbox
 
-RabbitMQ cung cấp luồng at-least-once trong thiết kế này; duplicate là tình huống bình thường.
+Dispatcher 04.7 dùng publisher confirm, mandatory publish, persistent message và SQL session application lock; lỗi broker giữ outbox pending với backoff. Xác nhận RabbitMQ và lưu dấu `PublishedAtUtc` không thể là một transaction nguyên tử nên duplicate là tình huống bình thường. Real broker publish/confirm/topology đã PASS trên vhost test; SQL persistence/concurrency và recovery bằng restart vẫn **NOT VERIFIED**.
 
 1. Producer ghi business data và `OutboxMessage` trong cùng SQL transaction.
 2. Publisher đọc bản ghi chưa phát, publish persistent message và chờ publisher confirm.

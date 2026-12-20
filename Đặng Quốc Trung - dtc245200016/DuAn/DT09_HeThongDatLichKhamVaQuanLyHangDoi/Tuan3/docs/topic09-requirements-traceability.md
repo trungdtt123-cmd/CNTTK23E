@@ -36,10 +36,10 @@ Ký hiệu trạng thái:
 |---|---|---|---|---|---|
 | 1 | Tra cứu bác sĩ hoặc phòng khám và khung giờ còn chỗ | Doctor/Department/Room/TimeSlot; 04.2 lịch định kỳ, 04.3 slot theo ngày | 04.4 có API Patient và MVC tìm bác sĩ/slot còn chỗ | Route/API/MVC qua test giả lập PASS; SQL Server thật NOT VERIFIED | 04.4 |
 | 2 | Đặt hoặc hủy lịch khám | Có Appointment, state, capacity và quy tắc ownership | 04.5 đặt lịch; 04.6 hủy logic, hoàn trả chỗ và giao diện | API/MVC route test giả + unit PASS; SQL transaction/concurrency NOT VERIFIED | 04.5–04.6 |
-| 3 | Đưa yêu cầu cấp số vào RabbitMQ để xử lý bất đồng bộ | Có Outbox/Inbox và thiết kế message | 04.5 ghi `TicketIssuanceRequested` vào outbox; chưa có publisher/dispatcher RabbitMQ | Event contract unit test PASS; persistence và messaging NOT VERIFIED | 04.5, 04.7 |
+| 3 | Đưa yêu cầu cấp số vào RabbitMQ để xử lý bất đồng bộ | Có Outbox/Inbox và thiết kế message | 04.5 ghi `TicketIssuanceRequested` vào outbox; 04.7 có publisher/dispatcher mặc định tắt; 04.7.1 có broker native và real publish test; Worker chưa có | Route/retry test giả và real broker publish/confirm PASS; SQL outbox end-to-end và cấp số NOT VERIFIED | 04.5, 04.7, 04.7.1, 04.8 |
 | 4 | Queue Worker sinh số và cập nhật trạng thái hàng đợi | Có DailyQueue/QueueTicket và constraint | Worker chưa xử lý message nghiệp vụ | Chưa kiểm thử consumer/idempotency | 04.8 |
 | 5 | Cập nhật lượt đang phục vụ theo bác sĩ/phòng khám | Có state machine và unique filtered index `Serving` | Chưa có command API | Chưa kiểm thử concurrent call-next | 04.10 |
-| 6 | Phát sự kiện khi số thứ tự/lượt phục vụ thay đổi | Có Outbox persistence và thiết kế `QueueChanged` | Chưa có event/publisher RabbitMQ | Chưa kiểm thử redelivery | 04.8, 04.10 |
+| 6 | Phát sự kiện khi số thứ tự/lượt phục vụ thay đổi | Có Outbox persistence và thiết kế `QueueChanged` | 04.7 có route/publisher cho `QueueChanged`; 04.7.1 real publish test PASS; Worker và Notification consumer chưa có | Broker publish PASS; redelivery và luồng nghiệp vụ end-to-end NOT VERIFIED | 04.7, 04.7.1, 04.8, 04.10 |
 | 7 | Notification Service gửi cập nhật bằng SignalR | Có service host/health và thiết kế group auth | Chưa có consumer/Hub nghiệp vụ | Chưa kiểm thử SignalR/reconnect | 04.11 |
 | 8 | Tra cứu lịch hẹn và trạng thái hàng đợi hiện tại | Có model/index và thiết kế snapshot có phân quyền | 04.6 có danh sách/chi tiết Appointment cho bốn Role; queue snapshot chưa có | Route/Role và MVC test giả PASS; SQL thật NOT VERIFIED | 04.6, 04.9, 04.12–04.13 |
 

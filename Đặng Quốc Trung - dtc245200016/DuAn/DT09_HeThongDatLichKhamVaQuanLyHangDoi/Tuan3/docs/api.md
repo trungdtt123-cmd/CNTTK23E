@@ -225,7 +225,7 @@ Lỗi đặt lịch dùng `ProblemDetails.type` ổn định dạng `urn:medique
 
 Lần gửi lại cùng user/key/payload trả cùng lịch hẹn với `201`, không giữ chỗ hay tạo outbox lần nữa; cùng key nhưng payload khác trả `409`. Transaction `Serializable` bao trùm kiểm tra Patient/slot/chồng giờ, tăng `BookedCount`, tạo Appointment `PendingNumber`, Outbox `TicketIssuanceRequested`, IdempotencyRequest và AuditLog. `rowversion` của TimeSlot giúp phát hiện thay đổi đồng thời. Khi lỗi, transaction rollback; không retry mù với key mới.
 
-Outbox chỉ ghi message chưa publish, payload gồm `MessageId`, `AppointmentId`, `DoctorId`, `ServiceDate`, `OccurredAtUtc`, `CorrelationId`, `Version`. 04.5 chưa có dispatcher RabbitMQ hoặc Queue Worker cấp số. Việc trả `201` không có nghĩa QueueTicket đã được cấp. Check-in không tham gia luồng cấp số.
+Outbox chỉ ghi message chưa publish, payload gồm `MessageId`, `AppointmentId`, `DoctorId`, `ServiceDate`, `OccurredAtUtc`, `CorrelationId`, `Version`. Dispatcher RabbitMQ đã có từ 04.7 nhưng mặc định tắt đến khi xác minh broker native; Queue Worker cấp số chưa triển khai. Việc trả `201` không có nghĩa QueueTicket đã được cấp. Check-in không tham gia luồng cấp số.
 
 ### `GET /appointments/preview/{slotId}`
 

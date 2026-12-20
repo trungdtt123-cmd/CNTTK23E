@@ -37,7 +37,7 @@ Các nhóm dưới đây là baseline bắt buộc được cung cấp trong Pro
 |---|---|
 | Tra cứu Doctor/phòng và slot còn chỗ | Tuần 3: 04.2–04.4 |
 | Đặt/hủy Appointment | Tuần 3: 04.5–04.6 |
-| API phát yêu cầu cấp số qua RabbitMQ | Tuần 3: 04.5, 04.7 |
+| API phát yêu cầu cấp số qua RabbitMQ | Tuần 3: 04.5 ghi outbox, 04.7 có dispatcher mặc định tắt; broker thật chưa xác minh |
 | Worker sinh số và cập nhật queue | Tuần 3: 04.8 |
 | Doctor gọi/hoàn thành/NoShow | Tuần 3: 04.10 |
 | Phát QueueChanged qua RabbitMQ | Tuần 3: 04.8, 04.10 |

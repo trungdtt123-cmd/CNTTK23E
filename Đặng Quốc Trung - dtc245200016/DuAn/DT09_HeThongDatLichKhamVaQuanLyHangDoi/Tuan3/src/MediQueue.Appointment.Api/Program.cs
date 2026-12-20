@@ -8,6 +8,8 @@ using MediQueue.Appointment.Api.Services.Scheduling;
 using MediQueue.Appointment.Api.Services.Discovery;
 using MediQueue.Appointment.Api.Services.Appointments;
 using MediQueue.Infrastructure;
+using MediQueue.Infrastructure.Messaging;
+using MediQueue.Appointment.Api.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +26,8 @@ if (BootstrapCommandRunner.IsBootstrapCommand(args))
 }
 
 builder.Services.AddMediQueueAuthentication(builder.Configuration);
+builder.Services.AddMediQueueMessaging(builder.Configuration);
+builder.Services.AddHostedService<OutboxDispatcher>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();

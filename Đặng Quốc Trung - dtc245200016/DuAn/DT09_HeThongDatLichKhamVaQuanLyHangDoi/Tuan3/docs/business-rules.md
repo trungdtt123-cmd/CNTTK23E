@@ -85,6 +85,8 @@ Mỗi `DailyQueue` giữ `LastIssuedNumber`, khởi tạo 0 cho từng `(DoctorI
 | BR-RT-02 | Client bỏ event cũ/trùng | So sánh `QueueVersion`/`EventId` |
 | BR-RT-03 | Reconnect phải đồng bộ lại snapshot | Automatic reconnect + `GET /queues/{doctorId}` |
 
+Checkpoint 04.7: publisher đã chờ confirm, kiểm tra mandatory return, giữ outbox pending khi lỗi và backoff tối đa một giờ; SQL session application lock điều phối nhiều dispatcher. Queue cấp số đã có DLX/DLQ nhưng consumer, giới hạn số lần retry của consumer và thao tác ack/reject chỉ thuộc 04.8. Dispatcher mặc định tắt khi chưa xác minh broker native; xem [rabbitmq-outbox.md](rabbitmq-outbox.md).
+
 ## 5. Quy tắc quyền và riêng tư
 
 | Mã | Quy tắc |
