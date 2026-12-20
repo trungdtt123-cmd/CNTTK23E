@@ -278,29 +278,39 @@ Danh sách `200` có `items`, `totalCount`, `page`, `pageSize`. Bộ lọc: `fro
 
 ### `GET /queues/{doctorId}`
 
-Query: `date=2026-11-20`; mặc định ngày nghiệp vụ hiện tại.
+Đã triển khai ở Prompt 04.9. Query: `date=2026-12-21`; mặc định ngày nghiệp vụ hiện tại tại Việt Nam. Patient có thể thêm `appointmentId` để chọn đúng lượt của mình. Nhân viên dùng `GET /queues/doctors` để lấy danh sách bác sĩ được xem.
 
-Payload summary dành cho Patient đã đăng nhập không chứa danh tính Patient khác:
+Payload rút gọn dành cho Patient đã đăng nhập không chứa danh tính Patient khác:
 
 ```json
 {
   "doctorId": "41879991-b095-414a-a959-c42b7b388a34",
-  "serviceDate": "2026-11-20",
-  "currentServingNumber": 3,
-  "currentServingDisplayNumber": "003",
-  "waitingCount": 6,
-  "myTicket": {
-    "queueNumber": 5,
-    "displayNumber": "005",
+  "serviceDate": "2026-12-21",
+  "doctorName": "Bác sĩ An",
+  "departmentName": "Nội khoa",
+  "lastIssuedNumber": 8,
+  "currentServingNumber": 5,
+  "waitingCount": 2,
+  "servingCount": 1,
+  "completedCount": 3,
+  "cancelledCount": 1,
+  "noShowCount": 1,
+  "myVisits": [{
+    "appointmentId": "9a6eceb1-5d6e-48df-82bc-221b7324c8ad",
+    "timeSlotId": "c20cfa16-bf5f-4520-b54f-067695f3aa83",
+    "queueNumber": 8,
     "status": "Waiting",
-    "peopleAhead": 1
-  },
+    "peopleAhead": 1,
+    "roomName": "Phòng 101",
+    "startAtUtc": "2026-12-21T01:00:00Z"
+  }],
+  "tickets": [],
   "version": 12,
-  "updatedAtUtc": "2026-11-20T01:30:00Z"
+  "snapshotAtUtc": "2026-12-21T01:00:00Z"
 }
 ```
 
-Endpoint luôn yêu cầu đăng nhập. `waitingCount` là `COUNT` các ticket `Waiting`; `peopleAhead` là số bản ghi Waiting đứng trước theo `Slot.StartAt, QueueNumber`, không phải phép trừ QueueNumber. Doctor/Receptionist response có thể có `entries` chi tiết theo đúng scope, nhưng Patient không nhận dữ liệu Patient khác. Response: `200`, `400`, `401/403`, `404`.
+Endpoint luôn yêu cầu đăng nhập. `waitingCount` là số ticket `Waiting`; `peopleAhead` là số bản ghi Waiting đứng trước theo `Slot.StartAt, QueueNumber`, không phải phép trừ QueueNumber. Doctor chỉ xem queue của mình; Receptionist/Admin xem trong cơ sở hiện tại. `tickets` dành cho nhân viên có số, trạng thái, slot và phòng nhưng không có danh tính bệnh nhân. API trả số nguyên; MVC định dạng `D3`. Response: `200`, `400`, `401/403`, `404`. Xem [queue-query.md](queue-query.md) để biết trường hợp queue rỗng và giới hạn kiểm thử.
 
 ### Queue command mở rộng cần thiết để đáp ứng nghiệp vụ
 

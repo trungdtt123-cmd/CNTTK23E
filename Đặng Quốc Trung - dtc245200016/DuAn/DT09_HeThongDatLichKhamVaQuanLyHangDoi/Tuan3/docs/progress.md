@@ -1,5 +1,13 @@
 # Nhật ký tiến độ MediQueue
 
+### 2026-12-20 — Prompt 04.9: Queue Query API và MVC
+
+- Baseline `d5909d27` trên nhánh `duan-tuan3-dtc245200016`; Tuan3 sạch trước khi triển khai, untracked cũ ngoài Tuan3 giữ nguyên. Không bật Worker/Dispatcher, không ghi SQL hoặc consume vhost `mediqueue`.
+- Đã thêm `GET /queues/{doctorId}` với ngày Việt Nam mặc định, `appointmentId` tùy chọn cho Patient và `GET /queues/doctors` cho nhân viên. Service đọc Doctor, DailyQueue, QueueTicket, Appointment và TimeSlot trong SQL transaction `Serializable`, AsNoTracking, DTO projection. Không tạo DailyQueue/ticket hay message trong GET. Patient chỉ nhận `myVisits` của mình; Doctor chỉ xem queue của mình; staff xem ticket không có thông tin cá nhân bệnh nhân.
+- MVC trang chi tiết lịch khám có theo dõi số thật qua typed API client và nút làm mới; trang `/queue-overview` cho Doctor/Receptionist/Admin có bộ lọc bác sĩ/ngày, số đang phục vụ, thống kê và bảng ticket. PendingNumber, Cancelled, queue rỗng và lỗi API có trạng thái hiển thị. Xem [queue-query.md](queue-query.md).
+- Restore PASS; build PASS 0 error/5 `NU1900` (NuGet advisory endpoint không truy cập được); unit **70 PASS/0 FAIL**, integration **203 PASS/22 SKIPPED/0 FAIL**. 17 test mới cho quy tắc, route/Role, typed client và MVC PASS. `dotnet format --verify-no-changes` PASS sau khi chuẩn hóa CRLF trong C# mới. SQL thật, concurrency thật và browser HTTPS vẫn **NOT VERIFIED**; test fake không chứng minh SQL transaction.
+- Bước còn lại trước nghiệm thu hạ tầng: dùng database test cô lập được phép ghi để xác minh nhiều trạng thái và snapshot đồng thời; nếu chỉ dùng `MediQueue` chính thức, chỉ nghiệm thu read-only bằng tài khoản hợp lệ. Không stage, commit, push hoặc sang Prompt 04.10.
+
 ### 2026-12-20 — Prompt 04.8: Queue Worker và cấp số bất đồng bộ
 
 - Baseline `96c5659c` đã commit Prompt 04.7; Tuan3 sạch trước khi sửa, chỉ có untracked cũ ngoài Tuan3. Broker nghiệp vụ trước test: queue cấp số Ready=2, hủy lịch Ready=1; **không consume hoặc purge**. Vhost test có bốn queue đều Ready/Unacked=0.

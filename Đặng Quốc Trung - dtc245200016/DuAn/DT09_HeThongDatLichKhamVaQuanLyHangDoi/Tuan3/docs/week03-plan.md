@@ -80,6 +80,8 @@ Các giới hạn xuyên suốt:
 
 ### 04.9 — API tra cứu hàng đợi
 
+Đã triển khai API read-only, MVC theo Role và test giả lập. Query trên SQL Server thật/concurrency chưa xác minh; xem [queue-query.md](queue-query.md).
+
 - `GET /queues/{doctorId}` trả snapshot đúng Role và phạm vi dữ liệu.
 - Waiting count/số người phía trước được đếm từ record/trạng thái/thứ tự, không lấy hiệu QueueNumber.
 - Gate: authorization/ownership, thứ tự slot rồi QueueNumber, không lộ Patient khác.

@@ -1,0 +1,133 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace MediQueue.IntegrationTests.Web;
+
+public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixture<MediQueueWebFactory>
+{
+    [Fact]
+    public async Task Patient_details_shows_pending_number_without_other_patient_data()
+    {
+        using HttpClient client = Client();
+        await Login(client, "patient@mediqueue.test");
+        string html = WebUtility.HtmlDecode(await (await client.GetAsync(
+            $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}"))
+            .Content.ReadAsStringAsync());
+        Assert.Contains("Theo dõi hàng đợi", html);
+        Assert.Contains("Đang chờ cấp số thứ tự", html);
+        Assert.Contains("Làm mới dữ liệu", html);
+        Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);
+    }
+
+    [Fact]
+    public async Task Patient_waiting_view_shows_actual_number_and_people_ahead()
+    {
+        factory.BookingApi.StatusOverride = "Waiting";
+        factory.BookingApi.QueueNumberOverride = 8;
+        factory.QueueApi.VisitStatus = "Waiting";
+        factory.QueueApi.VisitNumber = 8;
+        try
+        {
+            using HttpClient client = Client();
+            await Login(client, "patient@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await client.GetAsync(
+                $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("008", html);
+            Assert.Contains("Đang chờ trước bạn", html);
+            Assert.Contains("Tổng số lượt đang chờ: 2", html);
+            Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);
+        }
+        finally
+        {
+            factory.BookingApi.StatusOverride = null;
+            factory.BookingApi.QueueNumberOverride = null;
+            factory.QueueApi.VisitStatus = "PendingNumber";
+            factory.QueueApi.VisitNumber = null;
+        }
+    }
+
+    [Fact]
+    public async Task Cancelled_visit_does_not_claim_patient_is_waiting()
+    {
+        factory.BookingApi.StatusOverride = "Cancelled";
+        factory.QueueApi.VisitStatus = "Cancelled";
+        try
+        {
+            using HttpClient client = Client();
+            await Login(client, "patient@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await client.GetAsync(
+                $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("không còn trong hàng đợi", html);
+            Assert.DoesNotContain("Đang chờ trước bạn", html);
+        }
+        finally
+        {
+            factory.BookingApi.StatusOverride = null;
+            factory.QueueApi.VisitStatus = "PendingNumber";
+        }
+    }
+
+    [Fact]
+    public async Task Queue_api_failure_shows_retry_instead_of_fake_number()
+    {
+        factory.QueueApi.Unavailable = true;
+        try
+        {
+            using HttpClient client = Client();
+            await Login(client, "patient@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await client.GetAsync(
+                $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Chưa tải được hàng đợi", html);
+            Assert.Contains("Làm mới dữ liệu", html);
+            Assert.DoesNotContain("Đang chờ trước bạn", html);
+        }
+        finally { factory.QueueApi.Unavailable = false; }
+    }
+
+    [Theory]
+    [InlineData("doctor@mediqueue.test")]
+    [InlineData("receptionist@mediqueue.test")]
+    [InlineData("admin@mediqueue.test")]
+    public async Task Staff_can_open_queue_overview_without_a_write_action(string email)
+    {
+        using HttpClient client = Client();
+        await Login(client, email);
+        string html = WebUtility.HtmlDecode(await (await client.GetAsync(
+            $"/queue-overview?doctorId={FakeQueueApiClient.DoctorId:D}&date=2027-01-04"))
+            .Content.ReadAsStringAsync());
+        Assert.Contains("Tra cứu hàng đợi", html);
+        Assert.Contains("Đang phục vụ", html);
+        Assert.Contains("Phòng 101", html);
+        Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);
+    }
+
+    [Fact]
+    public async Task Anonymous_cannot_open_queue_overview()
+    {
+        using HttpClient client = Client();
+        using HttpResponseMessage response = await client.GetAsync("/queue-overview");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+    }
+
+    private async Task Login(HttpClient client, string email)
+    {
+        string html = await (await client.GetAsync("/account/login")).Content.ReadAsStringAsync();
+        string antiforgery = Regex.Match(html,
+            "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+        using HttpResponseMessage response = await client.PostAsync("/account/login",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = email,
+                ["Password"] = "a-valid-password",
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(antiforgery)
+            }));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+    }
+
+    private HttpClient Client() => factory.CreateClient(new WebApplicationFactoryClientOptions
+    { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false, HandleCookies = true });
+}

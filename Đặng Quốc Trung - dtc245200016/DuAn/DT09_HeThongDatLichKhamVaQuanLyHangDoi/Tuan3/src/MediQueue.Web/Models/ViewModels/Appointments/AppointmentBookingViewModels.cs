@@ -1,4 +1,5 @@
 using MediQueue.Contracts.Appointments;
+using MediQueue.Contracts.Queues;
 
 namespace MediQueue.Web.Models.ViewModels.Appointments;
 
@@ -10,6 +11,7 @@ public sealed class AppointmentConfirmationViewModel
     public string? ErrorMessage { get; set; }
 }
 
-public sealed record AppointmentSuccessViewModel(AppointmentBookingResponse Appointment);
+public sealed record AppointmentSuccessViewModel(AppointmentBookingResponse Appointment,
+    QueueSummaryDto? Queue = null, string? QueueError = null);
 
 public sealed record AppointmentListViewModel(AppointmentPage Page, AppointmentQuery Query);

@@ -44,7 +44,7 @@ Các nhóm dưới đây là baseline bắt buộc được cung cấp trong Pro
 | Notification Service đẩy SignalR | Tuần 3: 04.11 |
 | Tra cứu Appointment/queue có phân quyền | Tuần 3: 04.6, 04.9, 04.12–04.13 |
 
-Sáu REST API tối thiểu có trong `api.md`: `GET /doctors`, `GET /doctors/{id}/slots`, `POST /appointments`, `GET /appointments/{id}` và `DELETE /appointments/{id}` đã có route và test qua host giả lập (5/6). `GET /queues/{doctorId}` chưa triển khai. Kiểm thử SQL Server thật cho luồng ghi chưa có kết quả.
+Sáu REST API tối thiểu có trong `api.md` đã có route và test qua host giả lập (6/6), gồm `GET /queues/{doctorId}` từ Prompt 04.9. Query queue với SQL thật và kiểm thử SQL Server cho các luồng ghi vẫn chưa xác minh.
 
 ## 4. Chiến lược kiểm thử tăng dần
 

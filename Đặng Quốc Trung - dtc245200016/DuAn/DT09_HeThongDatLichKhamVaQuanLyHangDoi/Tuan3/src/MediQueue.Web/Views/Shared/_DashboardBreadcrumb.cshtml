@@ -11,6 +11,7 @@
         "TimeSlots" => action switch { "Generate" => "Sinh khung giờ khám", "Capacity" => "Chỉnh sửa sức chứa", "Details" => "Chi tiết khung giờ", "Me" => "Khung giờ khám của tôi", _ => "Khung giờ khám" },
         "FindDoctors" => action == "Slots" ? "Lịch khám của bác sĩ" : "Tìm bác sĩ",
         "Appointments" => action == "Details" ? "Chi tiết lịch khám" : "Lịch khám",
+        "Queues" => "Tra cứu hàng đợi",
         "Doctors" => action switch { "Create" => "Tạo hồ sơ bác sĩ", "Edit" => "Chỉnh sửa bác sĩ", "Details" => "Chi tiết bác sĩ", "Profile" => "Hồ sơ chuyên môn", _ => "Quản lý bác sĩ" },
         "Patients" => action switch { "Edit" => "Chỉnh sửa bệnh nhân", "Details" => "Chi tiết bệnh nhân", _ => "Quản lý bệnh nhân" },
         _ => action.Equals("ChangePassword", StringComparison.OrdinalIgnoreCase) ? "Đổi mật khẩu" : "Hồ sơ cá nhân"

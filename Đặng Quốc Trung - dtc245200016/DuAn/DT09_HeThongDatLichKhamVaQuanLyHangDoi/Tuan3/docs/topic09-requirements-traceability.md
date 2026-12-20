@@ -54,7 +54,7 @@ Checkpoint 04.1 không đánh dấu yêu cầu nào hoàn thành. Đến 04.6, y
 | `POST /appointments` | Đã thiết kế | Đã triển khai; route/Role/idempotency test giả PASS | SQL Server transaction/concurrency NOT VERIFIED; ghi outbox, không cấp số đồng bộ |
 | `DELETE /appointments/{id}` | Đã thiết kế | Đã triển khai; API/MVC route test giả PASS | Ownership, hạn hủy và giải phóng chỗ trong transaction; SQL thật NOT VERIFIED |
 | `GET /appointments/{id}` | Đã thiết kế | Đã triển khai cho bốn Role; route test giả PASS | Patient/Doctor scoped; truy vấn SQL thật NOT VERIFIED |
-| `GET /queues/{doctorId}` | Đã thiết kế | Chưa triển khai/chưa kiểm thử | Cần snapshot, xác thực và bảo vệ dữ liệu cá nhân |
+| `GET /queues/{doctorId}` | Đã thiết kế | Đã triển khai API/MVC và kiểm thử route/Role bằng fake service | SQL thật và concurrency chưa xác minh; xem [queue-query.md](queue-query.md) |
 
 Sáu route này vẫn được giữ trong `docs/api.md` và `docs/roadmap.md`; không dùng các endpoint quản trị Tuần 2 để báo cáo thay thế.
 

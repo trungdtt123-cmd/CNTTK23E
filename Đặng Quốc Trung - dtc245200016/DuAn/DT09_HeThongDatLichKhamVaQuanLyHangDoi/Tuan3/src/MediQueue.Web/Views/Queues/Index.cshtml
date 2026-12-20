@@ -1,0 +1,59 @@
+@model MediQueue.Web.Models.ViewModels.Queues.QueueOverviewViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Tra cứu hàng đợi";
+    var queue = Model.Summary;
+}
+<div class="dashboard-page discovery-page">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Hàng đợi khám</span><h1>Tra cứu hàng đợi</h1><p>Theo dõi số đang phục vụ và các lượt chờ theo ngày khám.</p></div></header>
+    <section class="discovery-panel booking-panel">
+        <form method="get" asp-action="Index" id="queue-filter-form" class="row g-3 align-items-end mb-4">
+            @if (User.IsInRole("Doctor"))
+            {
+                <input type="hidden" name="doctorId" value="@Model.SelectedDoctorId" />
+                <div class="col-md-5"><label class="form-label">Bác sĩ</label><p class="form-control-plaintext">@(Model.Doctors.FirstOrDefault()?.DoctorName ?? "Chưa có hồ sơ bác sĩ")</p></div>
+            }
+            else
+            {
+                <div class="col-md-5"><label class="form-label" for="doctorId">Bác sĩ</label><select class="form-select" id="doctorId" name="doctorId" required><option value="">Chọn bác sĩ</option>@foreach (var doctor in Model.Doctors) { <option value="@doctor.DoctorId" selected="@(doctor.DoctorId == Model.SelectedDoctorId)">@doctor.DoctorName — @doctor.DepartmentName</option> }</select></div>
+            }
+            <div class="col-md-3"><label class="form-label" for="date">Ngày khám</label><input class="form-control" type="date" id="date" name="date" value="@Model.SelectedDate?.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-md-4 d-flex gap-2"><button class="btn btn-primary" type="submit">Xem hàng đợi</button>@if (Model.SelectedDoctorId.HasValue) { <a class="btn btn-outline-primary" asp-action="Index" asp-route-doctorId="@Model.SelectedDoctorId" asp-route-date="@Model.SelectedDate?.ToString("yyyy-MM-dd")">Làm mới</a> }</div>
+        </form>
+        @if (Model.Error is not null)
+        {
+            <div class="alert alert-warning" role="alert">@Model.Error <a asp-action="Index" asp-route-doctorId="@Model.SelectedDoctorId" asp-route-date="@Model.SelectedDate?.ToString("yyyy-MM-dd")" class="alert-link">Thử lại</a></div>
+        }
+        else if (queue is null)
+        {
+            <p class="text-muted mb-0">Chọn bác sĩ để xem hàng đợi.</p>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-3 align-items-start mb-4"><div><h2 class="h5 mb-1">@queue.DoctorName</h2><p class="text-muted mb-0">@queue.DepartmentName · @queue.ServiceDate.ToString("dd/MM/yyyy")</p></div><small class="ms-auto text-muted">Cập nhật lúc @queue.SnapshotAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm:ss")</small></div>
+            <div class="row g-3 mb-4">
+                <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Đang phục vụ</small><strong class="d-block fs-2">@(queue.CurrentServingNumber?.ToString("D3") ?? "—")</strong></div></div>
+                <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Đang chờ</small><strong class="d-block fs-2">@queue.WaitingCount</strong></div></div>
+                <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Đã hoàn thành</small><strong class="d-block fs-2">@queue.CompletedCount</strong></div></div>
+                <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Số cuối đã cấp</small><strong class="d-block fs-2">@(queue.LastIssuedNumber > 0 ? queue.LastIssuedNumber.ToString("D3") : "—")</strong></div></div>
+            </div>
+            @if (queue.Tickets.Count == 0)
+            {
+                <p class="text-muted mb-0">Ngày này chưa có lượt khám nào được cấp số.</p>
+            }
+            else
+            {
+                <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Số</th><th>Giờ hẹn</th><th>Phòng khám</th><th>Trạng thái</th></tr></thead><tbody>
+                    @foreach (var ticket in queue.Tickets)
+                    {
+                        string label = ticket.Status switch { "Waiting" => "Đang chờ", "Serving" => "Đang phục vụ", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => ticket.Status };
+                        <tr><td><strong>@ticket.QueueNumber.ToString("D3")</strong></td><td>@ticket.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</td><td>@ticket.RoomName</td><td>@label</td></tr>
+                    }
+                </tbody></table></div>
+            }
+        }
+    </section>
+</div>
+@section Scripts {
+    <script>document.getElementById('queue-filter-form')?.addEventListener('submit', function () { const button = this.querySelector('button[type="submit"]'); if (button) { button.disabled = true; button.textContent = 'Đang tải…'; } });</script>
+}

@@ -10,7 +10,8 @@ namespace MediQueue.Web.Controllers;
 
 [Authorize(Roles = "Patient,Doctor,Receptionist,Admin"), Route("my-appointments")]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class AppointmentsController(IAppointmentBookingApiClient api, IMvcAuthenticationService authentication) : Controller
+public sealed class AppointmentsController(IAppointmentBookingApiClient api, IQueueApiClient queues,
+    IMvcAuthenticationService authentication) : Controller
 {
     [HttpGet("confirm/{slotId:guid}"), Authorize(Roles = "Patient")]
     public async Task<IActionResult> Confirm(Guid slotId, CancellationToken ct)
@@ -50,7 +51,14 @@ public sealed class AppointmentsController(IAppointmentBookingApiClient api, IMv
         AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
         if (session is null) return Expired();
         ApiClientResult<AppointmentBookingResponse> result = await api.GetAsync(session.AccessToken, id, ct);
-        return result.Succeeded ? View(new AppointmentSuccessViewModel(result.Value!)) : Error(result.Problem!);
+        if (!result.Succeeded) return Error(result.Problem!);
+        if (!User.IsInRole("Patient")) return View(new AppointmentSuccessViewModel(result.Value!));
+        ApiClientResult<MediQueue.Contracts.Queues.QueueSummaryDto> snapshot = await queues.GetAsync(
+            session.AccessToken, result.Value!.DoctorId, result.Value.AppointmentDate, id, ct);
+        if (snapshot.Problem?.StatusCode == HttpStatusCode.Unauthorized) return Expired();
+        if (snapshot.Problem?.StatusCode == HttpStatusCode.Forbidden) return RedirectToAction("AccessDenied", "Account");
+        return View(new AppointmentSuccessViewModel(result.Value, snapshot.Value,
+            snapshot.Succeeded ? null : "Chưa tải được hàng đợi. Vui lòng thử lại."));
     }
 
     [HttpGet("")]

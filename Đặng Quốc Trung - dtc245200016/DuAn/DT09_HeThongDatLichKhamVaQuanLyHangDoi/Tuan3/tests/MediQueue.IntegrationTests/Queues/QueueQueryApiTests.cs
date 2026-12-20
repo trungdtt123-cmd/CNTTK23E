@@ -1,0 +1,122 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using MediQueue.Appointment.Api;
+using MediQueue.Appointment.Api.Services;
+using MediQueue.Appointment.Api.Services.Queues;
+using MediQueue.Contracts.Queues;
+using MediQueue.IntegrationTests.Dashboard;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+
+namespace MediQueue.IntegrationTests.Queues;
+
+public sealed class QueueQueryApiTests(QueueQueryApiFactory factory) : IClassFixture<QueueQueryApiFactory>
+{
+    private const string Path = "/queues/11111111-1111-1111-1111-111111111111";
+
+    [Fact]
+    public async Task Route_requires_authentication_and_rejects_invalid_date()
+    {
+        using HttpClient anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Path)).StatusCode);
+        using HttpClient patient = Client("Patient");
+        Assert.Equal(HttpStatusCode.BadRequest, (await patient.GetAsync(Path + "?date=21-12-2026")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await patient.GetAsync(Path + "?date=2026-12-21")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Patient")]
+    [InlineData("Doctor")]
+    [InlineData("Receptionist")]
+    [InlineData("Admin")]
+    public async Task Four_roles_receive_minimal_queue_contract(string role)
+    {
+        using HttpClient client = Client(role);
+        using HttpResponseMessage response = await client.GetAsync(Path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString(), StringComparison.OrdinalIgnoreCase);
+        QueueSummaryDto? summary = await response.Content.ReadFromJsonAsync<QueueSummaryDto>();
+        Assert.NotNull(summary);
+        Assert.Equal(1, summary.WaitingCount);
+        string json = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("email", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("patientName", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("accessToken", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Patient_id_query_is_passed_to_service_without_patient_id_override()
+    {
+        using HttpClient client = Client("Patient");
+        Guid id = Guid.NewGuid();
+        using HttpResponseMessage response = await client.GetAsync(Path + $"?appointmentId={id:D}&patientId={Guid.NewGuid():D}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(id, factory.Service.LastAppointmentId);
+    }
+
+    [Fact]
+    public async Task Doctor_options_are_staff_only()
+    {
+        using HttpClient patient = Client("Patient");
+        Assert.Equal(HttpStatusCode.Forbidden, (await patient.GetAsync("/queues/doctors")).StatusCode);
+        using HttpClient receptionist = Client("Receptionist");
+        Assert.Equal(HttpStatusCode.OK, (await receptionist.GetAsync("/queues/doctors")).StatusCode);
+    }
+
+    private HttpClient Client(string role)
+    {
+        HttpClient client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        return client;
+    }
+}
+
+public sealed class QueueQueryApiFactory : WebApplicationFactory<ApiApplicationMarker>
+{
+    public FakeQueueQueryService Service { get; } = new();
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:MediQueue", "Server=localhost;Database=MediQueueModelTests;Trusted_Connection=True;TrustServerCertificate=True;");
+        builder.UseSetting("Jwt:Issuer", "MediQueue.Appointment.Api");
+        builder.UseSetting("Jwt:Audience", "MediQueue.Web");
+        builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(Enumerable.Range(1, 32).Select(x => (byte)x).ToArray()));
+        builder.ConfigureLogging(logging => logging.ClearProviders());
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IQueueQueryService>();
+            services.AddSingleton<IQueueQueryService>(Service);
+            services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = DashboardTestAuthenticationHandler.TestScheme;
+                options.DefaultChallengeScheme = DashboardTestAuthenticationHandler.TestScheme;
+                options.DefaultForbidScheme = DashboardTestAuthenticationHandler.TestScheme;
+            }).AddScheme<AuthenticationSchemeOptions, DashboardTestAuthenticationHandler>(
+                DashboardTestAuthenticationHandler.TestScheme, _ => { });
+        });
+    }
+}
+
+public sealed class FakeQueueQueryService : IQueueQueryService
+{
+    public Guid? LastAppointmentId { get; private set; }
+    public Task<AccountServiceResult<IReadOnlyList<QueueDoctorOptionDto>>> GetDoctorsAsync(
+        ClaimsPrincipal user, CancellationToken ct) => Task.FromResult(
+            AccountServiceResult<IReadOnlyList<QueueDoctorOptionDto>>.Success(
+                [new QueueDoctorOptionDto(Guid.NewGuid(), "Bác sĩ An", "Nội khoa")]));
+
+    public Task<AccountServiceResult<QueueSummaryDto>> GetAsync(ClaimsPrincipal user, Guid doctorId,
+        DateOnly? date, Guid? appointmentId, CancellationToken ct)
+    {
+        LastAppointmentId = appointmentId;
+        return Task.FromResult(AccountServiceResult<QueueSummaryDto>.Success(new QueueSummaryDto(
+            doctorId, "Bác sĩ An", "Nội khoa", date ?? new DateOnly(2026, 12, 21),
+            8, 5, 1, 1, 2, 1, 1, 3, DateTimeOffset.UtcNow, [], [])));
+    }
+}
