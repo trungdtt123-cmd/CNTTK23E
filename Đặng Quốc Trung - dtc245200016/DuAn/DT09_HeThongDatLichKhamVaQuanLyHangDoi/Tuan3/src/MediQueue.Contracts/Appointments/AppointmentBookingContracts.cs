@@ -8,7 +8,7 @@ public sealed record AppointmentBookingResponse(
     TimeOnly EndTime, string Status, int? QueueNumber,
     string? PatientName = null, string? RoomLocation = null,
     DateTimeOffset? CreatedAtUtc = null, DateTimeOffset? CancelledAtUtc = null,
-    bool CanCancel = false);
+    bool CanCancel = false, DateTimeOffset? CheckedInAtUtc = null);
 
 public sealed record AppointmentQuery(DateOnly? From, DateOnly? To, string? Status,
     Guid? DoctorId, Guid? DepartmentId, Guid? RoomId, string? Search,

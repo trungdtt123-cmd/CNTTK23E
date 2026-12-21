@@ -201,7 +201,7 @@ public sealed class AppointmentManagementService(MediQueueDbContext db, TimeProv
             checkedIn is null && now < startUtc;
         return new(id, doctorId, doctor, department, room, slotId, date, start, end,
             status.ToString(), number, role == SystemRoles.Patient ? null : patient,
-            location, created, cancelled, canCancel);
+            location, created, cancelled, canCancel, checkedIn);
     }
 
     private sealed record ActorScope(Guid UserId, string Role);

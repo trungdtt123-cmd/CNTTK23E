@@ -310,28 +310,32 @@ Payload rút gọn dành cho Patient đã đăng nhập không chứa danh tính
 }
 ```
 
-Endpoint luôn yêu cầu đăng nhập. `waitingCount` là số ticket `Waiting`; `peopleAhead` là số bản ghi Waiting đứng trước theo `Slot.StartAt, QueueNumber`, không phải phép trừ QueueNumber. Doctor chỉ xem queue của mình; Receptionist/Admin xem trong cơ sở hiện tại. `tickets` dành cho nhân viên có số, trạng thái, slot và phòng nhưng không có danh tính bệnh nhân. API trả số nguyên; MVC định dạng `D3`. Response: `200`, `400`, `401/403`, `404`. Xem [queue-query.md](queue-query.md) để biết trường hợp queue rỗng và giới hạn kiểm thử.
+Endpoint luôn yêu cầu đăng nhập. `waitingCount` là số ticket `Waiting`; `peopleAhead` là số bản ghi Waiting đứng trước theo `Slot.StartAt, QueueNumber`, không phải phép trừ QueueNumber. Doctor chỉ xem queue của mình; Receptionist/Admin xem trong cơ sở hiện tại. Patient không nhận danh sách `tickets`; Doctor/Receptionist nhận tên bệnh nhân để điều phối, còn Admin nhận số/trạng thái/slot/phòng nhưng không nhận tên. API trả số nguyên; MVC định dạng `D3`. Response: `200`, `400`, `401/403`, `404`. Xem [queue-query.md](queue-query.md) để biết trường hợp queue rỗng và giới hạn kiểm thử.
 
-### Queue command mở rộng cần thiết để đáp ứng nghiệp vụ
+### Queue command đã triển khai
 
-| Method | Route dự kiến | Role | State effect |
+| Method | Route | Role | State effect |
 |---|---|---|---|
 | POST | `/queues/{doctorId}/call-next` | Doctor owner | Lượt đủ điều kiện `Waiting → Serving` |
 | POST | `/queue-tickets/{ticketId}/complete` | Doctor owner | `Serving → Completed` |
 | POST | `/queue-tickets/{ticketId}/no-show` | Doctor owner | Lượt Waiting kế tiếp đủ điều kiện → `NoShow` |
+| POST | `/appointments/{id}/check-in` | Receptionist | Ghi metadata tiếp nhận, trạng thái vẫn `Waiting` |
 
-`call-next` chỉ xét ticket `Waiting` có slot đã đến giờ Việt Nam và sắp theo `Slot.StartAt`, rồi `QueueNumber`; v1 không có trạng thái `Called`. Mỗi command nhận `Idempotency-Key` hoặc expected version và trả `409` nếu state/version không hợp lệ. DoctorId trong token/resource mapping phải trùng route; không tin DoctorId do UI gửi. Receptionist không được gọi/complete/no-show.
+`call-next` chỉ xét ticket `Waiting` đã check-in, có slot đã đến giờ Việt Nam và sắp theo `Slot.StartAt`, rồi `QueueNumber`; v1 không có trạng thái `Called`. Call-next yêu cầu `Idempotency-Key`; các command theo ticket ID lặp lại an toàn khi đã ở trạng thái đích. State/concurrency conflict trả `409`. DoctorId trong token/resource mapping phải trùng route; không tin DoctorId do UI gửi. Receptionist không được gọi/complete/no-show.
+
+Prompt 04.10 đã triển khai bốn POST trong bảng. `call-next` **bắt buộc** có `Idempotency-Key` UUID, chỉ chọn ticket đã check-in, đúng Doctor và slot đã tới giờ; `200` với `outcome=NoEligible` khi chưa có bệnh nhân đủ điều kiện. Complete/NoShow dùng ticket ID, Doctor owner; gửi lại ticket đã ở trạng thái đích không ghi thêm. Check-in lặp giữ nguyên thời điểm đầu. Cả bốn command dùng transaction và QueueChanged Outbox; xem [queue-operations.md](queue-operations.md).
 
 Ví dụ `POST /queues/{doctorId}/call-next` response:
 
 ```json
 {
+  "outcome": "Serving",
   "queueTicketId": "70be2230-4edc-40db-bbe6-48588070dc7d",
+  "appointmentId": "9a6eceb1-5d6e-48df-82bc-221b7324c8ad",
   "queueNumber": 5,
-  "displayNumber": "005",
-  "status": "Serving",
   "queueVersion": 13,
-  "changedAtUtc": "2026-11-20T01:31:00Z"
+  "changedAtUtc": "2026-11-20T01:31:00Z",
+  "replayed": false
 }
 ```
 

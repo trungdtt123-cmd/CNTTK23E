@@ -13,6 +13,56 @@ namespace MediQueue.Web.Controllers;
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class QueuesController(IQueueApiClient api, IMvcAuthenticationService authentication) : Controller
 {
+    [HttpPost("call-next"), Authorize(Roles = "Doctor"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> CallNext(Guid doctorId, DateOnly date, Guid idempotencyKey,
+        CancellationToken ct)
+    {
+        if (doctorId == Guid.Empty || idempotencyKey == Guid.Empty) return BadRequest();
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return RedirectToAction("Login", "Account");
+        ApiClientResult<QueueCommandResponse> result = await api.CallNextAsync(
+            session.AccessToken, doctorId, idempotencyKey, ct);
+        return Finish(result, doctorId, date,
+            result.Value?.Outcome == "NoEligible" ? "Hiện chưa có bệnh nhân đủ điều kiện để gọi." :
+            "Đã gọi bệnh nhân tiếp theo.");
+    }
+
+    [HttpPost("complete"), Authorize(Roles = "Doctor"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Complete(Guid doctorId, DateOnly date, Guid ticketId,
+        CancellationToken ct)
+    {
+        if (doctorId == Guid.Empty || ticketId == Guid.Empty) return BadRequest();
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return RedirectToAction("Login", "Account");
+        return Finish(await api.CompleteAsync(session.AccessToken, ticketId, ct), doctorId, date,
+            "Đã hoàn thành lượt khám.");
+    }
+
+    [HttpPost("no-show"), Authorize(Roles = "Doctor"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> NoShow(Guid doctorId, DateOnly date, Guid ticketId,
+        CancellationToken ct)
+    {
+        if (doctorId == Guid.Empty || ticketId == Guid.Empty) return BadRequest();
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return RedirectToAction("Login", "Account");
+        return Finish(await api.NoShowAsync(session.AccessToken, ticketId, ct), doctorId, date,
+            "Đã ghi nhận bệnh nhân vắng mặt.");
+    }
+
+    private IActionResult Finish(ApiClientResult<QueueCommandResponse> result,
+        Guid doctorId, DateOnly date, string success)
+    {
+        if (result.Problem?.StatusCode == HttpStatusCode.Unauthorized)
+            return RedirectToAction("Login", "Account");
+        if (result.Problem?.StatusCode == HttpStatusCode.Forbidden)
+            return RedirectToAction("AccessDenied", "Account");
+        if (result.Succeeded) TempData["SuccessMessage"] = success;
+        else TempData["WarningMessage"] = result.Problem!.IsUnavailable
+            ? "Chưa xác minh được kết quả thao tác. Vui lòng làm mới hàng đợi trước khi thử lại."
+            : result.Problem.Detail;
+        return RedirectToAction(nameof(Index), new { doctorId, date = date.ToString("yyyy-MM-dd") });
+    }
+
     [HttpGet]
     public async Task<IActionResult> Index(Guid? doctorId, string? date, CancellationToken ct)
     {

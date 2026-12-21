@@ -79,6 +79,7 @@ Tệp này áp dụng cho toàn bộ cây thư mục `DuAn/DT09_HeThongDatLichKh
 - Không gọi lại `NoShow` trong phiên bản đầu.
 - Patient được hủy trước `Slot.StartAt` khi Appointment chưa được phục vụ; hủy giải phóng chỗ đúng một lần nhưng không tái sử dụng QueueNumber.
 - Check-in chỉ là thông tin tiếp nhận do Receptionist ghi nhận, không phải điều kiện cấp số.
+- Quyết định Prompt 04.10: Doctor chỉ gọi lượt đã check-in. Check-in chỉ trong đúng ngày khám Việt Nam; NoShow thủ công cho lượt Waiting đầu tiên đã đến giờ và chưa check-in. Không tự thêm khoảng phạt hoặc gọi lại NoShow.
 - `WaitingCount` và số người phía trước phải được đếm từ bản ghi theo trạng thái/thứ tự, không suy ra bằng phép trừ QueueNumber.
 - Patient chỉ truy cập dữ liệu của mình; Doctor chỉ điều phối hàng đợi của mình.
 - Người dùng phải đăng nhập để theo dõi queue; không công khai dữ liệu Patient khác.

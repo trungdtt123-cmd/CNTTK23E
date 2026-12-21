@@ -53,7 +53,8 @@ public sealed class QueueQueryService(MediQueueDbContext db, TimeProvider clock)
         if (appointmentId.HasValue && role != SystemRoles.Patient)
             return Fail(400, "Tham số không hợp lệ", "Mã lịch hẹn chỉ dùng cho lượt khám của bệnh nhân.", "invalid-queue-query");
 
-        DateOnly serviceDate = date ?? BusinessTime.GetVietnamServiceDate(clock.GetUtcNow());
+        DateTimeOffset now = clock.GetUtcNow();
+        DateOnly serviceDate = date ?? BusinessTime.GetVietnamServiceDate(now);
         DateTimeOffset from = BusinessTime.ToUtc(serviceDate, TimeOnly.MinValue);
         DateTimeOffset until = BusinessTime.ToUtc(serviceDate.AddDays(1), TimeOnly.MinValue);
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -64,19 +65,22 @@ public sealed class QueueQueryService(MediQueueDbContext db, TimeProvider clock)
         var queue = await db.DailyQueues.AsNoTracking()
             .Where(q => q.DoctorId == doctorId && q.ServiceDate == serviceDate)
             .Select(q => new { q.Id, q.LastIssuedNumber, q.Version }).SingleOrDefaultAsync(ct);
+        bool includePatientName = role is SystemRoles.Doctor or SystemRoles.Receptionist;
         List<TicketRow> tickets = queue is null ? [] : await db.QueueTickets.AsNoTracking()
             .Where(t => t.DailyQueueId == queue.Id)
             .OrderBy(t => t.Appointment.TimeSlot.StartAtUtc).ThenBy(t => t.QueueNumber)
-            .Select(t => new TicketRow(t.AppointmentId,
+            .Select(t => new TicketRow(t.Id, t.AppointmentId,
                 t.QueueNumber, t.Status, t.Appointment.TimeSlot.StartAtUtc,
-                t.Appointment.TimeSlot.Room.Name)).ToListAsync(ct);
+                t.Appointment.TimeSlot.Room.Name,
+                includePatientName ? t.Appointment.Patient.FullName : null,
+                t.Appointment.CheckedInAtUtc, t.ServingAtUtc)).ToListAsync(ct);
         List<VisitRow> visits = role == SystemRoles.Patient ? await db.Appointments.AsNoTracking()
             .Where(a => a.Patient.UserId == userId && a.TimeSlot.DoctorId == doctorId &&
                 a.TimeSlot.StartAtUtc >= from && a.TimeSlot.StartAtUtc < until &&
                 (!appointmentId.HasValue || a.Id == appointmentId.Value))
             .OrderBy(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id)
             .Select(a => new VisitRow(a.Id, a.TimeSlotId, a.Status,
-                a.TimeSlot.StartAtUtc, a.TimeSlot.Room.Name)).ToListAsync(ct) : [];
+                a.TimeSlot.StartAtUtc, a.TimeSlot.Room.Name, a.CheckedInAtUtc)).ToListAsync(ct) : [];
         if (appointmentId.HasValue && visits.Count == 0)
             return Fail(404, "Không tìm thấy lượt khám", "Lượt khám không tồn tại hoặc không thuộc tài khoản của bạn.", "visit-not-found");
 
@@ -88,10 +92,20 @@ public sealed class QueueQueryService(MediQueueDbContext db, TimeProvider clock)
             int? ahead = own is not null && own.Status == QueueTicketStatus.Waiting
                 ? QueueQueryRules.CountPeopleAhead(ordering, own.QueueNumber, own.StartAtUtc) : null;
             return new QueueVisitDto(v.AppointmentId, v.TimeSlotId, v.Status.ToString(),
-                own?.QueueNumber, ahead, v.RoomName, v.StartAtUtc);
+                own?.QueueNumber, ahead, v.RoomName, v.StartAtUtc, v.CheckedInAtUtc);
         }).ToArray();
+        bool isToday = serviceDate == BusinessTime.GetVietnamServiceDate(now);
+        bool serving = tickets.Any(t => t.Status == QueueTicketStatus.Serving);
+        TicketRow? firstWaitingReady = tickets.FirstOrDefault(t =>
+            t.Status == QueueTicketStatus.Waiting && t.StartAtUtc <= now);
         var publicTickets = role == SystemRoles.Patient ? [] : tickets.Select(t =>
-            new QueueTicketDto(t.QueueNumber, t.Status.ToString(), t.RoomName, t.StartAtUtc)).ToArray();
+            new QueueTicketDto(t.QueueNumber, t.Status.ToString(), t.RoomName, t.StartAtUtc,
+                t.Id, t.AppointmentId, t.PatientName,
+                t.CheckedInAtUtc, t.ServingAtUtc,
+                role == SystemRoles.Receptionist && isToday && t.Status == QueueTicketStatus.Waiting &&
+                    t.CheckedInAtUtc is null,
+                role == SystemRoles.Doctor && isToday && !serving && firstWaitingReady?.Id == t.Id &&
+                    t.CheckedInAtUtc is null)).ToArray();
         var result = new QueueSummaryDto(doctorId, doctor.DisplayName, doctor.Department, serviceDate,
             queue?.LastIssuedNumber ?? 0,
             tickets.Where(t => t.Status == QueueTicketStatus.Serving).Select(t => (int?)t.QueueNumber).FirstOrDefault(),
@@ -100,7 +114,11 @@ public sealed class QueueQueryService(MediQueueDbContext db, TimeProvider clock)
             tickets.Count(t => t.Status == QueueTicketStatus.Completed),
             tickets.Count(t => t.Status == QueueTicketStatus.Cancelled),
             tickets.Count(t => t.Status == QueueTicketStatus.NoShow),
-            queue?.Version ?? 0, clock.GetUtcNow(), myVisits, publicTickets);
+            queue?.Version ?? 0, clock.GetUtcNow(), myVisits, publicTickets,
+            tickets.Count(t => t.Status == QueueTicketStatus.Waiting && t.CheckedInAtUtc.HasValue),
+            role == SystemRoles.Doctor && isToday && !serving && tickets.Any(t =>
+                t.Status == QueueTicketStatus.Waiting && t.CheckedInAtUtc.HasValue &&
+                t.StartAtUtc <= now));
         await transaction.CommitAsync(ct);
         return AccountServiceResult<QueueSummaryDto>.Success(result);
     }
@@ -108,8 +126,9 @@ public sealed class QueueQueryService(MediQueueDbContext db, TimeProvider clock)
     private static AccountServiceResult<QueueSummaryDto> Fail(int status, string title, string detail, string code) =>
         AccountServiceResult<QueueSummaryDto>.Failure(new(status, title, detail, Code: code));
 
-    private sealed record TicketRow(Guid AppointmentId, int QueueNumber,
-        QueueTicketStatus Status, DateTimeOffset StartAtUtc, string RoomName);
+    private sealed record TicketRow(Guid Id, Guid AppointmentId, int QueueNumber,
+        QueueTicketStatus Status, DateTimeOffset StartAtUtc, string RoomName,
+        string? PatientName, DateTimeOffset? CheckedInAtUtc, DateTimeOffset? ServingAtUtc);
     private sealed record VisitRow(Guid AppointmentId, Guid TimeSlotId, AppointmentStatus Status,
-        DateTimeOffset StartAtUtc, string RoomName);
+        DateTimeOffset StartAtUtc, string RoomName, DateTimeOffset? CheckedInAtUtc);
 }

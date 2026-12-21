@@ -41,6 +41,7 @@ builder.Services.AddScoped<IDoctorDiscoveryService, DoctorDiscoveryService>();
 builder.Services.AddScoped<IAppointmentBookingService, AppointmentBookingService>();
 builder.Services.AddScoped<IAppointmentManagementService, AppointmentManagementService>();
 builder.Services.AddScoped<IQueueQueryService, QueueQueryService>();
+builder.Services.AddScoped<IQueueCommandService, QueueCommandService>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();

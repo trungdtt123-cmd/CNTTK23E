@@ -23,6 +23,8 @@ Lịch làm việc định kỳ có trong 04.2; 04.3 bổ sung sinh khung giờ;
 
 Prompt 04.9 bổ sung API `GET /queues/{doctorId}` đọc hàng đợi theo ngày Việt Nam và giao diện theo dõi cho Patient/nhân viên. Patient chỉ nhận các lượt của chính mình; số người đứng trước được đếm từ ticket `Waiting` thực tế. Xem [hướng dẫn Queue Query](docs/queue-query.md). Chưa nghiệm thu query với SQL Server thật; các GET không cấp số hoặc phát message.
 
+Prompt 04.10 bổ sung check-in cho Receptionist và các command gọi lượt, hoàn thành, NoShow cho Doctor. Người dùng đã chốt chỉ gọi bệnh nhân đã check-in. Xem [quy trình điều phối](docs/queue-operations.md). SQL transaction/concurrency thật chưa được nghiệm thu; Worker và Dispatcher vẫn mặc định tắt.
+
 ## Công nghệ và kiến trúc
 
 | Thành phần | Công nghệ |

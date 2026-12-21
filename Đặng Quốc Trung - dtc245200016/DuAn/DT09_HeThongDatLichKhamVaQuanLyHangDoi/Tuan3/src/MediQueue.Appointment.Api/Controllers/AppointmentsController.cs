@@ -1,5 +1,6 @@
 using MediQueue.Appointment.Api.Services;
 using MediQueue.Appointment.Api.Services.Appointments;
+using MediQueue.Appointment.Api.Services.Queues;
 using MediQueue.Contracts.Appointments;
 using MediQueue.Domain.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,8 @@ namespace MediQueue.Appointment.Api.Controllers;
 
 [ApiController, Route("appointments"), Authorize]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class AppointmentsController(IAppointmentBookingService service, IAppointmentManagementService management) : ControllerBase
+public sealed class AppointmentsController(IAppointmentBookingService service, IAppointmentManagementService management,
+    IQueueCommandService commands) : ControllerBase
 {
     [HttpGet("preview/{slotId:guid}"), Authorize(Roles = SystemRoles.Patient)]
     public async Task<IActionResult> Preview(Guid slotId, CancellationToken ct) =>
@@ -22,6 +24,13 @@ public sealed class AppointmentsController(IAppointmentBookingService service, I
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct) =>
         Result(await management.GetAsync(User, id, ct));
+
+    [HttpPost("{id:guid}/check-in"), Authorize(Roles = SystemRoles.Receptionist)]
+    public async Task<IActionResult> CheckIn(Guid id, CancellationToken ct)
+    {
+        var result = await commands.CheckInAsync(User, id, ct);
+        return Result(result);
+    }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)

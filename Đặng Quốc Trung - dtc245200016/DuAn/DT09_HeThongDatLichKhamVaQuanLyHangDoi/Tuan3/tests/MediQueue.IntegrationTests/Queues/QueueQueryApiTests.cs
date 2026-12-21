@@ -80,6 +80,7 @@ public sealed class QueueQueryApiTests(QueueQueryApiFactory factory) : IClassFix
 public sealed class QueueQueryApiFactory : WebApplicationFactory<ApiApplicationMarker>
 {
     public FakeQueueQueryService Service { get; } = new();
+    public FakeQueueCommandService Commands { get; } = new();
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -92,6 +93,8 @@ public sealed class QueueQueryApiFactory : WebApplicationFactory<ApiApplicationM
         {
             services.RemoveAll<IQueueQueryService>();
             services.AddSingleton<IQueueQueryService>(Service);
+            services.RemoveAll<IQueueCommandService>();
+            services.AddSingleton<IQueueCommandService>(Commands);
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = DashboardTestAuthenticationHandler.TestScheme;
@@ -101,6 +104,85 @@ public sealed class QueueQueryApiFactory : WebApplicationFactory<ApiApplicationM
                 DashboardTestAuthenticationHandler.TestScheme, _ => { });
         });
     }
+}
+
+public sealed class QueueCommandApiTests(QueueQueryApiFactory factory) : IClassFixture<QueueQueryApiFactory>
+{
+    private const string DoctorId = "11111111-1111-1111-1111-111111111111";
+    private const string TicketId = "22222222-2222-2222-2222-222222222222";
+
+    [Fact]
+    public async Task Check_in_requires_receptionist_and_post()
+    {
+        using HttpClient anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync(
+            $"/appointments/{TicketId}/check-in", null)).StatusCode);
+        using HttpClient patient = Client("Patient");
+        Assert.Equal(HttpStatusCode.Forbidden, (await patient.PostAsync(
+            $"/appointments/{TicketId}/check-in", null)).StatusCode);
+        using HttpClient receptionist = Client("Receptionist");
+        Assert.Equal(HttpStatusCode.OK, (await receptionist.PostAsync(
+            $"/appointments/{TicketId}/check-in", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await receptionist.GetAsync(
+            $"/appointments/{TicketId}/check-in")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Call_next_requires_doctor_and_valid_idempotency_key()
+    {
+        using HttpClient admin = Client("Admin");
+        using var forbidden = new HttpRequestMessage(HttpMethod.Post, $"/queues/{DoctorId}/call-next");
+        forbidden.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.SendAsync(forbidden)).StatusCode);
+        using HttpClient doctor = Client("Doctor");
+        Assert.Equal(HttpStatusCode.BadRequest, (await doctor.PostAsync(
+            $"/queues/{DoctorId}/call-next", null)).StatusCode);
+        using var valid = new HttpRequestMessage(HttpMethod.Post, $"/queues/{DoctorId}/call-next");
+        valid.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        Assert.Equal(HttpStatusCode.OK, (await doctor.SendAsync(valid)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("no-show")]
+    public async Task Ticket_commands_are_doctor_only(string action)
+    {
+        using HttpClient receptionist = Client("Receptionist");
+        Assert.Equal(HttpStatusCode.Forbidden, (await receptionist.PostAsync(
+            $"/queue-tickets/{TicketId}/{action}", null)).StatusCode);
+        using HttpClient doctor = Client("Doctor");
+        Assert.Equal(HttpStatusCode.OK, (await doctor.PostAsync(
+            $"/queue-tickets/{TicketId}/{action}", null)).StatusCode);
+    }
+
+    private HttpClient Client(string role)
+    {
+        HttpClient client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        return client;
+    }
+}
+
+public sealed class FakeQueueCommandService : IQueueCommandService
+{
+    public Task<AccountServiceResult<CheckInResponse>> CheckInAsync(ClaimsPrincipal user,
+        Guid appointmentId, CancellationToken ct) => Task.FromResult(
+        AccountServiceResult<CheckInResponse>.Success(new(appointmentId, Guid.NewGuid(),
+            DateTimeOffset.UtcNow, false, 3)));
+
+    public Task<AccountServiceResult<QueueCommandResponse>> CallNextAsync(ClaimsPrincipal user,
+        Guid doctorId, Guid idempotencyKey, CancellationToken ct) => Task.FromResult(
+        AccountServiceResult<QueueCommandResponse>.Success(new("NoEligible", null, null, null, 3, null)));
+
+    public Task<AccountServiceResult<QueueCommandResponse>> CompleteAsync(ClaimsPrincipal user,
+        Guid ticketId, CancellationToken ct) => Task.FromResult(
+        AccountServiceResult<QueueCommandResponse>.Success(new("Completed", ticketId, null, 1, 4,
+            DateTimeOffset.UtcNow)));
+
+    public Task<AccountServiceResult<QueueCommandResponse>> NoShowAsync(ClaimsPrincipal user,
+        Guid ticketId, CancellationToken ct) => Task.FromResult(
+        AccountServiceResult<QueueCommandResponse>.Success(new("NoShow", ticketId, null, 1, 4,
+            DateTimeOffset.UtcNow)));
 }
 
 public sealed class FakeQueueQueryService : IQueueQueryService

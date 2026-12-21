@@ -70,6 +70,8 @@ Từ 04.6, Patient chỉ đọc/hủy lịch của mình, Doctor chỉ đọc l�
 | BR-QUE-14 | `call-next` không dùng trạng thái Called | Chuyển trực tiếp Appointment/QueueTicket `Waiting → Serving` |
 | BR-QUE-15 | Chỉ Doctor xác nhận NoShow cho lượt đủ điều kiện | Lượt phải là Waiting kế tiếp, slot đã đến giờ và Doctor đang không phục vụ lượt khác |
 
+Quyết định Prompt 04.10: Doctor **chỉ gọi lượt đã check-in**; check-in vẫn không phải điều kiện cấp số. Receptionist check-in trong đúng ngày khám Việt Nam, chỉ khi Appointment và QueueTicket đều Waiting. NoShow là xác nhận thủ công cho ticket Waiting đầu tiên đã đến giờ, chưa check-in và khi Doctor không phục vụ lượt khác; không thêm khoảng phạt tùy ý. Xem [queue-operations.md](queue-operations.md).
+
 Mỗi `DailyQueue` giữ `LastIssuedNumber`, khởi tạo 0 cho từng `(DoctorId, ServiceDate)`. Worker khóa/cập nhật hàng trong transaction, tăng một đơn vị rồi dùng giá trị mới; vì vậy số đầu ngày là 1 và số đã hủy không được tái sử dụng. Unique index vẫn là lớp bảo vệ cuối. Không dùng `MAX(QueueNumber) + 1` ngoài transaction.
 
 ## 4. Quy tắc message và thời gian thực

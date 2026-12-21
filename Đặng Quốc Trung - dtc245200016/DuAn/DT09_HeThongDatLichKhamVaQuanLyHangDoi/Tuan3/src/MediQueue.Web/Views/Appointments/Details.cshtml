@@ -42,13 +42,32 @@
                 }
                 else
                 {
+                    <p class="mb-3">@(item.Status switch { "Serving" => "Đã đến lượt khám của bạn.", "Completed" => "Lượt khám đã hoàn thành.", "NoShow" => "Lượt khám được ghi nhận vắng mặt.", _ => visit.CheckedInAtUtc.HasValue ? "Đã xác nhận có mặt, vui lòng chờ đến lượt." : "Vui lòng đến cơ sở y tế để làm thủ tục tiếp nhận." })</p>
                     <div class="row g-3">
                         <div class="col-sm-4"><small>Số của bạn</small><strong class="d-block fs-2">@visit.QueueNumber.Value.ToString("D3")</strong></div>
                         <div class="col-sm-4"><small>Đang phục vụ</small><strong class="d-block fs-2">@(queue?.CurrentServingNumber?.ToString("D3") ?? "—")</strong></div>
-                        <div class="col-sm-4"><small>Đang chờ trước bạn</small><strong class="d-block fs-2">@(visit.PeopleAhead?.ToString() ?? "—")</strong></div>
+                        @if (item.Status == "Waiting") { <div class="col-sm-4"><small>Đang chờ trước bạn</small><strong class="d-block fs-2">@(visit.PeopleAhead?.ToString() ?? "—")</strong></div> }
                     </div>
-                    <p class="text-muted mt-3 mb-0">Tổng số lượt đang chờ: @queue!.WaitingCount. @(queue.CurrentServingNumber.HasValue ? "" : "Chưa có lượt đang phục vụ.") Thứ tự chỉ mang tính tham khảo và còn phụ thuộc điều kiện tiếp nhận.</p>
+                    @if (item.Status == "Waiting") { <p class="text-muted mt-3 mb-0">Tổng số lượt đang chờ: @queue!.WaitingCount. @(queue.CurrentServingNumber.HasValue ? "" : "Chưa có lượt đang phục vụ.") Thứ tự chỉ mang tính tham khảo và còn phụ thuộc điều kiện tiếp nhận.</p> }
                 }
+            </section>
+        }
+        @if (User.IsInRole("Receptionist"))
+        {
+            var ticket = Model.Queue?.Tickets.SingleOrDefault(t => t.AppointmentId == item.AppointmentId);
+            <section class="border rounded-4 p-4 mt-4" aria-labelledby="check-in-heading">
+                <h2 class="h5" id="check-in-heading">Tiếp nhận bệnh nhân</h2>
+                @if (Model.QueueError is not null) { <p class="text-warning">@Model.QueueError</p> }
+                else if (item.Status == "PendingNumber") { <p>Chưa thể tiếp nhận: lịch đang chờ cấp số.</p> }
+                else if (item.Status == "Cancelled") { <p>Lịch khám đã hủy.</p> }
+                else if (item.Status is "Completed" or "NoShow") { <p>Lượt khám đã kết thúc.</p> }
+                else if (item.CheckedInAtUtc.HasValue) { <p>Đã xác nhận có mặt lúc @item.CheckedInAtUtc.Value.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy").</p> }
+                else if (ticket?.CanCheckIn == true)
+                {
+                    <p>Bệnh nhân chưa được xác nhận có mặt. Số thứ tự: <strong>@ticket.QueueNumber.ToString("D3")</strong>.</p>
+                    <form asp-action="CheckIn" asp-route-id="@item.AppointmentId" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-primary">Xác nhận bệnh nhân đã đến</button></form>
+                }
+                else { <p>Chưa thể tiếp nhận lịch này trong ngày khám.</p> }
             </section>
         }
         <div class="d-flex gap-2 flex-wrap mt-4"><a asp-action="Index" class="btn btn-outline-primary">Tất cả lịch khám</a>

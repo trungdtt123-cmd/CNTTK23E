@@ -46,6 +46,8 @@ Các nhóm dưới đây là baseline bắt buộc được cung cấp trong Pro
 
 Sáu REST API tối thiểu có trong `api.md` đã có route và test qua host giả lập (6/6), gồm `GET /queues/{doctorId}` từ Prompt 04.9. Query queue với SQL thật và kiểm thử SQL Server cho các luồng ghi vẫn chưa xác minh.
 
+Prompt 04.10 đã bổ sung bốn command check-in/call-next/complete/no-show và giao diện theo Role. Test route/MVC không thay thế nghiệm thu transaction và concurrency trên SQL Server cô lập; xem [queue-operations.md](queue-operations.md).
+
 ## 4. Chiến lược kiểm thử tăng dần
 
 | Lớp | Trọng tâm |

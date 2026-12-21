@@ -7,6 +7,45 @@ namespace MediQueue.Web.Clients;
 
 public sealed class QueueApiClient(HttpClient http) : IQueueApiClient
 {
+    public Task<ApiClientResult<CheckInResponse>> CheckInAsync(string token, Guid appointmentId,
+        CancellationToken ct) => PostAsync<CheckInResponse>(token,
+            $"appointments/{appointmentId:D}/check-in", null, ct);
+
+    public Task<ApiClientResult<QueueCommandResponse>> CallNextAsync(string token, Guid doctorId,
+        Guid idempotencyKey, CancellationToken ct) => PostAsync<QueueCommandResponse>(token,
+            $"queues/{doctorId:D}/call-next", idempotencyKey, ct);
+
+    public Task<ApiClientResult<QueueCommandResponse>> CompleteAsync(string token, Guid ticketId,
+        CancellationToken ct) => PostAsync<QueueCommandResponse>(token,
+            $"queue-tickets/{ticketId:D}/complete", null, ct);
+
+    public Task<ApiClientResult<QueueCommandResponse>> NoShowAsync(string token, Guid ticketId,
+        CancellationToken ct) => PostAsync<QueueCommandResponse>(token,
+            $"queue-tickets/{ticketId:D}/no-show", null, ct);
+
+    private async Task<ApiClientResult<T>> PostAsync<T>(string token, string route,
+        Guid? idempotencyKey, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, route);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (idempotencyKey.HasValue)
+                request.Headers.Add("Idempotency-Key", idempotencyKey.Value.ToString("D"));
+            using HttpResponseMessage response = await http.SendAsync(request,
+                HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode)
+                return ApiClientResult<T>.Failure(await ApiProblemReader.ReadAsync(response, ct));
+            T? value = await response.Content.ReadFromJsonAsync<T>(
+                new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+            return value is null ? ApiClientResult<T>.Failure(ApiProblem.InvalidResponse()) :
+                ApiClientResult<T>.Success(value);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !ct.IsCancellationRequested)
+        { return ApiClientResult<T>.Failure(ApiProblem.Unavailable()); }
+        catch (JsonException) { return ApiClientResult<T>.Failure(ApiProblem.InvalidResponse()); }
+    }
+
     public async Task<ApiClientResult<IReadOnlyList<QueueDoctorOptionDto>>> DoctorsAsync(string token,
         CancellationToken ct)
     {

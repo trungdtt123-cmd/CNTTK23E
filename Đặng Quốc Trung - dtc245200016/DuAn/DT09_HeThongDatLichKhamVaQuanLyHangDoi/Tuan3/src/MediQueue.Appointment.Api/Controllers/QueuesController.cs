@@ -1,4 +1,5 @@
 using MediQueue.Appointment.Api.Services.Queues;
+using MediQueue.Domain.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,8 +7,21 @@ namespace MediQueue.Appointment.Api.Controllers;
 
 [ApiController, Route("queues"), Authorize(Roles = "Patient,Doctor,Receptionist,Admin")]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class QueuesController(IQueueQueryService service) : ControllerBase
+public sealed class QueuesController(IQueueQueryService service, IQueueCommandService commands) : ControllerBase
 {
+    [HttpPost("{doctorId:guid}/call-next"), Authorize(Roles = SystemRoles.Doctor)]
+    public async Task<IActionResult> CallNext(Guid doctorId,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
+    {
+        if (!Guid.TryParseExact(idempotencyKey, "D", out Guid key) || key == Guid.Empty)
+            return Problem(statusCode: 400, title: "Mã xác nhận không hợp lệ",
+                detail: "Cần Idempotency-Key dạng UUID.", type: "urn:mediqueue:problem:invalid-idempotency-key");
+        var result = await commands.CallNextAsync(User, doctorId, key, ct);
+        return result.Succeeded ? Ok(result.Value) : Problem(statusCode: result.Error!.StatusCode,
+            title: result.Error.Title, detail: result.Error.Detail,
+            type: result.Error.Code is null ? null : $"urn:mediqueue:problem:{result.Error.Code}");
+    }
+
     [HttpGet("doctors"), Authorize(Roles = "Doctor,Receptionist,Admin")]
     public async Task<IActionResult> Doctors(CancellationToken ct)
     {

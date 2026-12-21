@@ -1,5 +1,15 @@
 # Nhật ký tiến độ MediQueue
 
+### 2026-12-20 — Prompt 04.10: check-in và điều phối hàng đợi
+
+- Baseline `36411a00`, đúng nhánh `duan-tuan3-dtc245200016`, Tuan3 sạch trước khi sửa; untracked cũ ngoài Tuan3 không đụng tới. Đã đọc Prompt 04.10, docs và schema; không cần Migration cho các trường trạng thái/check-in hiện có.
+- Người dùng chốt **chỉ gọi lượt bệnh nhân đã check-in**. Check-in cho Receptionist trong đúng ngày khám; NoShow thủ công theo BR-QUE-15: ticket Waiting kế tiếp, slot đã đến giờ, chưa check-in và Doctor không đang phục vụ lượt khác. Không có khoảng phạt tùy ý.
+- Đã thêm contract và service command cho check-in, call-next, complete, NoShow; cập nhật Appointment/QueueTicket/DailyQueue, Audit, QueueTransition và QueueChanged Outbox trong SQL transaction `Serializable`. Call-next yêu cầu Idempotency-Key và dùng bảng IdempotencyRequests hiện có. Không tạo Migration hoặc sửa schema.
+- Đã mở rộng Queue Query DTO, API controller, typed MVC client và trang chi tiết/hàng đợi cho bốn Role. Receptionist tiếp nhận; Doctor gọi/hoàn thành/NoShow; Patient theo dõi; Admin xem thống kê. MVC POST có antiforgery, PRG và không tự retry command. Xem [queue-operations.md](queue-operations.md).
+- Restore/build **PASS** (0 error, 5 `NU1900` do NuGet advisory endpoint không truy cập được); unit **72 PASS/0 FAIL**, integration **210 PASS/22 SKIP/0 FAIL** trên TestServer và fake. `dotnet format --verify-no-changes` **PASS**. Kiểm tra SQL transaction/concurrency, broker end-to-end và HTTPS/browser với tài khoản thật **NOT VERIFIED** vì không có database test cô lập được phép ghi/chứng chỉ HTTPS hợp lệ. Không chạy automated SQL write trên `MediQueue`, không bật Worker/Dispatcher.
+- Smoke host API trực tiếp bằng `dotnet run --no-launch-profile` **FAIL do thiếu cấu hình** `ConnectionStrings:MediQueue` trong phiên công cụ; lỗi xảy ra tại đăng ký Infrastructure trước khi host phục vụ request, không phải từ command 04.10. Không tạo connection string giả hoặc sửa secret. Route/API/MVC đã smoke bằng TestServer; HTTP/HTTPS host thật **NOT VERIFIED**.
+- Bước nghiệm thu hạ tầng khi có môi trường cô lập được phép ghi: kiểm tra song song hai lệnh call-next, replay cùng Idempotency-Key, check-in lặp, complete lặp, NoShow theo thứ tự và rollback khi lưu Outbox lỗi. Không tự chuyển sang Prompt kế tiếp; không stage, commit hoặc push.
+
 ### 2026-12-20 — Prompt 04.9: Queue Query API và MVC
 
 - Baseline `d5909d27` trên nhánh `duan-tuan3-dtc245200016`; Tuan3 sạch trước khi triển khai, untracked cũ ngoài Tuan3 giữ nguyên. Không bật Worker/Dispatcher, không ghi SQL hoặc consume vhost `mediqueue`.

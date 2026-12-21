@@ -52,13 +52,34 @@ public sealed class AppointmentsController(IAppointmentBookingApiClient api, IQu
         if (session is null) return Expired();
         ApiClientResult<AppointmentBookingResponse> result = await api.GetAsync(session.AccessToken, id, ct);
         if (!result.Succeeded) return Error(result.Problem!);
-        if (!User.IsInRole("Patient")) return View(new AppointmentSuccessViewModel(result.Value!));
+        if (!User.IsInRole("Patient") && !User.IsInRole("Receptionist"))
+            return View(new AppointmentSuccessViewModel(result.Value!));
         ApiClientResult<MediQueue.Contracts.Queues.QueueSummaryDto> snapshot = await queues.GetAsync(
-            session.AccessToken, result.Value!.DoctorId, result.Value.AppointmentDate, id, ct);
+            session.AccessToken, result.Value!.DoctorId, result.Value.AppointmentDate,
+            User.IsInRole("Patient") ? id : null, ct);
         if (snapshot.Problem?.StatusCode == HttpStatusCode.Unauthorized) return Expired();
         if (snapshot.Problem?.StatusCode == HttpStatusCode.Forbidden) return RedirectToAction("AccessDenied", "Account");
         return View(new AppointmentSuccessViewModel(result.Value, snapshot.Value,
             snapshot.Succeeded ? null : "Chưa tải được hàng đợi. Vui lòng thử lại."));
+    }
+
+    [HttpPost("{id:guid}/check-in"), Authorize(Roles = "Receptionist"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckIn(Guid id, CancellationToken ct)
+    {
+        AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
+        if (session is null) return Expired();
+        ApiClientResult<MediQueue.Contracts.Queues.CheckInResponse> result = await queues.CheckInAsync(
+            session.AccessToken, id, ct);
+        if (result.Problem?.StatusCode == HttpStatusCode.Unauthorized) return Expired();
+        if (result.Problem?.StatusCode == HttpStatusCode.Forbidden)
+            return RedirectToAction("AccessDenied", "Account");
+        if (result.Succeeded)
+            TempData["SuccessMessage"] = result.Value!.AlreadyCheckedIn
+                ? "Bệnh nhân đã được xác nhận có mặt trước đó." : "Đã xác nhận bệnh nhân có mặt.";
+        else TempData["WarningMessage"] = result.Problem!.IsUnavailable
+            ? "Chưa xác minh được kết quả tiếp nhận. Vui lòng làm mới trước khi thử lại."
+            : result.Problem.Detail;
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpGet("")]

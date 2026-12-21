@@ -88,6 +88,8 @@ Các giới hạn xuyên suốt:
 
 ### 04.10 — Check-in và điều phối lượt
 
+Đã triển khai command và giao diện theo Role. Người dùng chốt check-in là điều kiện gọi lượt; SQL transaction/concurrency thật chưa nghiệm thu. Xem [queue-operations.md](queue-operations.md).
+
 - Receptionist ghi check-in metadata; check-in không cấp số và không thêm trạng thái Appointment.
 - Chỉ Doctor phụ trách được call-next, complete, no-show; call-next là `Waiting → Serving` và không gọi slot tương lai.
 - Gate: mỗi Doctor tối đa một `Serving`; race giữa command không phá state; mọi thay đổi ghi `QueueChanged`.

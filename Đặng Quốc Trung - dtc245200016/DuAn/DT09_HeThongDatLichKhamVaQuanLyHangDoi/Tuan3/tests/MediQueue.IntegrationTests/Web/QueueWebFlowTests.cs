@@ -7,6 +7,68 @@ namespace MediQueue.IntegrationTests.Web;
 public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixture<MediQueueWebFactory>
 {
     [Fact]
+    public async Task Receptionist_sees_check_in_form_with_antiforgery_but_patient_does_not()
+    {
+        factory.BookingApi.StatusOverride = "Waiting";
+        factory.BookingApi.QueueNumberOverride = 8;
+        factory.QueueApi.EnableCheckIn = true;
+        try
+        {
+            using HttpClient receptionist = Client();
+            await Login(receptionist, "receptionist@mediqueue.test");
+            string path = $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}";
+            string html = WebUtility.HtmlDecode(await (await receptionist.GetAsync(path))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Xác nhận bệnh nhân đã đến", html);
+            Assert.Contains("__RequestVerificationToken", html);
+            Assert.Equal(HttpStatusCode.BadRequest, (await receptionist.PostAsync(
+                path + "/check-in", null)).StatusCode);
+            using HttpClient patient = Client();
+            await Login(patient, "patient@mediqueue.test");
+            string patientHtml = WebUtility.HtmlDecode(await (await patient.GetAsync(path))
+                .Content.ReadAsStringAsync());
+            Assert.DoesNotContain("Xác nhận bệnh nhân đã đến", patientHtml);
+        }
+        finally
+        {
+            factory.BookingApi.StatusOverride = null;
+            factory.BookingApi.QueueNumberOverride = null;
+            factory.QueueApi.EnableCheckIn = false;
+        }
+    }
+
+    [Fact]
+    public async Task Doctor_command_form_requires_antiforgery_and_admin_has_no_command_button()
+    {
+        factory.QueueApi.EnableCallNext = true;
+        try
+        {
+            using HttpClient doctor = Client();
+            await Login(doctor, "doctor@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await doctor.GetAsync(
+                $"/queue-overview?doctorId={FakeQueueApiClient.DoctorId:D}&date=2027-01-04"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Gọi bệnh nhân tiếp theo", html);
+            Assert.Contains("idempotencyKey", html);
+            Assert.Contains("__RequestVerificationToken", html);
+            Assert.Equal(HttpStatusCode.BadRequest, (await doctor.PostAsync("/queue-overview/call-next",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["doctorId"] = FakeQueueApiClient.DoctorId.ToString("D"),
+                    ["date"] = "2027-01-04",
+                    ["idempotencyKey"] = Guid.NewGuid().ToString("D")
+                }))).StatusCode);
+            using HttpClient admin = Client();
+            await Login(admin, "admin@mediqueue.test");
+            string adminHtml = WebUtility.HtmlDecode(await (await admin.GetAsync(
+                $"/queue-overview?doctorId={FakeQueueApiClient.DoctorId:D}&date=2027-01-04"))
+                .Content.ReadAsStringAsync());
+            Assert.DoesNotContain("Gọi bệnh nhân tiếp theo", adminHtml);
+        }
+        finally { factory.QueueApi.EnableCallNext = false; }
+    }
+
+    [Fact]
     public async Task Patient_details_shows_pending_number_without_other_patient_data()
     {
         using HttpClient client = Client();
