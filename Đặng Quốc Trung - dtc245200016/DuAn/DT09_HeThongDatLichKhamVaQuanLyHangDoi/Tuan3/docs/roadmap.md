@@ -89,3 +89,5 @@ Prompt 04.1 đề xuất commit:
 chore(tuan3): initialize week three foundation
 ```
 
+Prompt 04.12 đã bổ sung luồng Patient trên MVC và contract vị trí phòng tương thích ngược; phần browser/SQL end-to-end nằm ở gate nghiệm thu Tuần 3. Xem [patient-experience.md](patient-experience.md). Không chuyển công việc giao diện Doctor/Receptionist/Admin của 04.13 vào 04.12.
+

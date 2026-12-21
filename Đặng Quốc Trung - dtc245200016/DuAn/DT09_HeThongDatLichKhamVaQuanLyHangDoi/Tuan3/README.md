@@ -27,6 +27,8 @@ Prompt 04.10 bổ sung check-in cho Receptionist và các command gọi lượt,
 
 Prompt 04.11 bổ sung Notification Service consume hai event RabbitMQ và SignalR Hub, WebSocket proxy cùng origin với JWT giữ phía server, cùng client tự đồng bộ snapshot sau tín hiệu/reconnect. Consumer mặc định tắt. Xem [thông báo thời gian thực](docs/realtime-notifications.md); broker/HTTPS/browser end-to-end chưa nghiệm thu.
 
+Prompt 04.12 hoàn thiện luồng Patient: tổng quan lấy số liệu thật từ Appointment Query, chọn bác sĩ/slot có vị trí phòng, xác nhận đặt lịch chống gửi lặp, danh sách lịch thân thiện trên điện thoại và chi tiết hàng đợi. Trang `PendingNumber` hiển thị trạng thái chờ theo dữ liệu thật; SignalR tải snapshot mới để tự hiện số, lượt khám và tình trạng tiếp nhận. Xem [hướng dẫn trải nghiệm Patient](docs/patient-experience.md). Nghiệm thu browser và SQL end-to-end cần thực hiện trên môi trường demo được phép.
+
 ## Công nghệ và kiến trúc
 
 | Thành phần | Công nghệ |

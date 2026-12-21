@@ -23,6 +23,32 @@
     let desiredVersion = Number(region.dataset.queueVersion || '0');
     let requestNumber = 0;
     let staleRetries = 0;
+    let pendingHelpTimer = null;
+    let issuanceSignalSeen = false;
+
+    function pendingHelp() {
+        clearTimeout(pendingHelpTimer);
+        if (!isAppointment || region.dataset.appointmentStatus !== 'PendingNumber') return;
+        pendingHelpTimer = setTimeout(() => {
+            const help = region.querySelector('[data-pending-help]');
+            if (help && region.dataset.appointmentStatus === 'PendingNumber')
+                help.textContent = 'Quá trình cấp số đang mất nhiều thời gian hơn dự kiến. Lịch khám của bạn đã được ghi nhận.';
+        }, 12000);
+    }
+    function issuedToast(number) {
+        const host = document.createElement('div');
+        host.className = 'toast-region';
+        host.setAttribute('aria-live', 'polite');
+        const toast = document.createElement('div');
+        toast.className = 'app-toast app-toast--success';
+        toast.setAttribute('role', 'status');
+        const message = document.createElement('p');
+        message.textContent = `Bạn đã được cấp số thứ tự ${number}.`;
+        toast.appendChild(message);
+        host.appendChild(toast);
+        document.body.appendChild(host);
+        setTimeout(() => host.remove(), 6500);
+    }
 
     function status(message) {
         const label = document.querySelector('[data-realtime-status]');
@@ -67,8 +93,16 @@
                 else status('Chưa tải được dữ liệu mới. Vui lòng làm mới.');
                 return;
             }
+            const wasPending = region.dataset.appointmentStatus === 'PendingNumber';
+            const issuedNumber = next.dataset.queueNumber;
             region.replaceWith(next);
             region = next;
+            if (issuanceSignalSeen && wasPending && next.dataset.appointmentStatus === 'Waiting' && issuedNumber) {
+                issuedToast(issuedNumber.padStart(3, '0'));
+                region.querySelector('.patient-queue-card')?.classList.add('patient-queue-arrival');
+            }
+            issuanceSignalSeen = false;
+            pendingHelp();
             staleRetries = 0;
             desiredVersion = Math.max(desiredVersion, version);
             status(connected ? 'Cập nhật trực tiếp' : 'Tạm mất kết nối');
@@ -102,6 +136,7 @@
                 (isAppointment && signal.appointmentId?.toLowerCase() !== appointmentId.toLowerCase())) return;
             const version = Number(signal.queueVersion || 0);
             if (version <= Number(region.dataset.queueVersion || '0')) return;
+            if (isAppointment && region.dataset.appointmentStatus === 'PendingNumber') issuanceSignalSeen = true;
             desiredVersion = Math.max(desiredVersion, version);
             staleRetries = 0;
             scheduleRefresh();
@@ -140,7 +175,9 @@
         stopped = true;
         clearTimeout(reconnectTimer);
         clearTimeout(refreshTimer);
+        clearTimeout(pendingHelpTimer);
         socket?.close();
     }, { once: true });
+    pendingHelp();
     connect();
 })();

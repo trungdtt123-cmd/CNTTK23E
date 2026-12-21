@@ -30,7 +30,7 @@ public sealed record QueueChangedEvent(Guid MessageId, Guid AppointmentId,
 public sealed record AppointmentBookingPreview(
     Guid TimeSlotId, Guid DoctorId, string DoctorName, string DepartmentName,
     string RoomName, DateOnly AppointmentDate, TimeOnly StartTime, TimeOnly EndTime,
-    string PatientName, string? PatientPhone, int RemainingCapacity);
+    string PatientName, string? PatientPhone, int RemainingCapacity, string? RoomLocation = null);
 
 public sealed record TicketIssuanceRequested(
     Guid MessageId, Guid AppointmentId, Guid DoctorId, DateOnly ServiceDate,

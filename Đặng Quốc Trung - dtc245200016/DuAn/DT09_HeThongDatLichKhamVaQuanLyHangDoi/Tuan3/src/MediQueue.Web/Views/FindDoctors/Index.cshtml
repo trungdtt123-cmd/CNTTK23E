@@ -27,7 +27,7 @@
                     <div class="doctor-card-top"><span class="doctor-avatar" aria-hidden="true">@doctor.DisplayName.Trim()[..1].ToUpperInvariant()</span><span class="status-badge @(doctor.HasAvailability ? "is-active" : "is-inactive")">@(doctor.HasAvailability ? "Có lịch còn chỗ" : "Chưa có lịch còn chỗ")</span></div>
                     <h2>@doctor.DisplayName</h2><p class="doctor-specialty">@doctor.DepartmentName</p>
                     @if(doctor.NextAvailableAtUtc is not null){<p class="doctor-next">Lịch gần nhất: @doctor.NextAvailableAtUtc.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") @if(doctor.NextRoomName is not null){<span>· @doctor.NextRoomName</span>}</p>}
-                    <a class="btn btn-secondary" asp-action="Slots" asp-route-id="@doctor.DoctorId" asp-route-date="@(Model.Query.Date?.ToString("yyyy-MM-dd") ?? doctor.NextAvailableAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd"))">Xem lịch khám</a>
+                    <a class="btn btn-secondary" asp-action="Slots" asp-route-id="@doctor.DoctorId" asp-route-date="@(Model.Query.Date?.ToString("yyyy-MM-dd") ?? doctor.NextAvailableAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd"))" asp-route-keyword="@Model.Query.Keyword" asp-route-departmentId="@Model.Query.DepartmentId" asp-route-roomId="@Model.Query.RoomId" asp-route-hasAvailability="@Model.Query.HasAvailability" asp-route-searchPage="@Model.Query.Page">Xem lịch khám</a>
                 </article>
             }
         </div>

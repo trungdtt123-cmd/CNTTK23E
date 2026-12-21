@@ -9,9 +9,9 @@
         @if (User.IsInRole("Patient"))
         {
             <nav aria-label="Nhóm lịch khám" class="d-flex gap-2 flex-wrap mb-4">
-                <a class="btn @(Model.Query.Timeline is null ? "btn-primary" : "btn-outline-primary")" asp-action="Index">Tất cả</a>
-                <a class="btn @(Model.Query.Timeline == "upcoming" ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-timeline="upcoming">Sắp tới</a>
-                <a class="btn @(Model.Query.Timeline == "history" ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-timeline="history">Lịch sử khám</a>
+                <a class="btn @(Model.Query.Timeline is null ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-from="@Model.Query.From" asp-route-to="@Model.Query.To" asp-route-status="@Model.Query.Status" asp-route-search="@Model.Query.Search">Tất cả</a>
+                <a class="btn @(Model.Query.Timeline == "upcoming" ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-timeline="upcoming" asp-route-from="@Model.Query.From" asp-route-to="@Model.Query.To" asp-route-status="@Model.Query.Status" asp-route-search="@Model.Query.Search">Sắp tới</a>
+                <a class="btn @(Model.Query.Timeline == "history" ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-timeline="history" asp-route-from="@Model.Query.From" asp-route-to="@Model.Query.To" asp-route-status="@Model.Query.Status" asp-route-search="@Model.Query.Search">Lịch sử khám</a>
             </nav>
         }
         <form method="get" asp-action="Index" class="row g-3 align-items-end mb-4">
@@ -28,7 +28,17 @@
         }
         else
         {
-            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Ngày giờ</th><th>Bác sĩ</th>@if (!User.IsInRole("Patient")) { <th>Bệnh nhân</th> }<th>Phòng khám</th><th>Trạng thái</th><th>Số thứ tự</th><th></th></tr></thead><tbody>
+            @if (User.IsInRole("Patient"))
+            {
+                <div class="patient-appointment-mobile">
+                    @foreach (var visit in Model.Page.Items)
+                    {
+                        string visitStatus = visit.Status switch { "PendingNumber" => "Đang chờ cấp số", "Waiting" => "Đang chờ khám", "Serving" => "Đang khám", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => visit.Status };
+                        <article class="patient-appointment-card"><div><strong>@visit.DoctorName</strong><span class="status-badge">@visitStatus</span></div><p>@visit.DepartmentName · @visit.RoomName</p><p>@visit.AppointmentDate.ToString("dd/MM/yyyy") · @visit.StartTime.ToString("HH:mm")</p><p>Số thứ tự: <strong>@(visit.QueueNumber?.ToString("D3") ?? "Chưa cấp")</strong></p><a asp-action="Details" asp-route-id="@visit.AppointmentId" class="btn btn-sm btn-outline-primary">Xem chi tiết</a></article>
+                    }
+                </div>
+            }
+            <div class="table-responsive @(User.IsInRole("Patient") ? "patient-appointments-table" : "")"><table class="table align-middle"><thead><tr><th>Ngày giờ</th><th>Bác sĩ</th>@if (!User.IsInRole("Patient")) { <th>Bệnh nhân</th> }<th>Phòng khám</th><th>Trạng thái</th><th>Số thứ tự</th><th></th></tr></thead><tbody>
             @foreach (var item in Model.Page.Items)
             {
                 string status = item.Status switch { "PendingNumber" => "Đang chờ cấp số", "Waiting" => "Đang chờ khám", "Serving" => "Đang khám", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => item.Status };

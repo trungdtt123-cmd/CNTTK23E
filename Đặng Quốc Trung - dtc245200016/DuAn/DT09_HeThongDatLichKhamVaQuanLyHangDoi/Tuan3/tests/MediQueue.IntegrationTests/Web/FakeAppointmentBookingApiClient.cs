@@ -11,6 +11,8 @@ public sealed class FakeAppointmentBookingApiClient : IAppointmentBookingApiClie
     public Guid? LastKey { get; private set; }
     public bool FailBooking { get; set; }
     public bool Unavailable { get; set; }
+    public bool ListUnavailable { get; set; }
+    public bool NoAppointments { get; set; }
     public bool Cancelled { get; private set; }
     public string? StatusOverride { get; set; }
     public int? QueueNumberOverride { get; set; }
@@ -36,9 +38,20 @@ public sealed class FakeAppointmentBookingApiClient : IAppointmentBookingApiClie
             StatusOverride ?? (Cancelled ? "Cancelled" : "PendingNumber"), QueueNumberOverride,
             CanCancel: !Cancelled && StatusOverride is null or "Waiting")));
 
-    public Task<ApiClientResult<AppointmentPage>> ListAsync(string token, AppointmentQuery query, CancellationToken ct) =>
-        Task.FromResult(ApiClientResult<AppointmentPage>.Success(new AppointmentPage(
-            [GetAsync(token, AppointmentId, ct).Result.Value!], 1, query.Page, query.PageSize)));
+    public async Task<ApiClientResult<AppointmentPage>> ListAsync(string token, AppointmentQuery query, CancellationToken ct)
+    {
+        if (ListUnavailable) return ApiClientResult<AppointmentPage>.Failure(ApiProblem.Unavailable());
+        if (NoAppointments) return ApiClientResult<AppointmentPage>.Success(
+            new AppointmentPage([], 0, query.Page, query.PageSize));
+        AppointmentBookingResponse item = (await GetAsync(token, AppointmentId, ct)).Value!;
+        bool matches = (query.Status is null || query.Status == item.Status) &&
+            (query.Timeline is null || query.Timeline == "upcoming" &&
+                item.AppointmentDate >= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)) &&
+                item.Status is "PendingNumber" or "Waiting" or "Serving" ||
+                query.Timeline == "history" && item.Status is "Completed" or "Cancelled" or "NoShow");
+        return ApiClientResult<AppointmentPage>.Success(new AppointmentPage(
+            matches ? [item] : [], matches ? 1 : 0, query.Page, query.PageSize));
+    }
 
     public Task<ApiClientResult> CancelAsync(string token, Guid appointmentId, CancellationToken ct)
     {

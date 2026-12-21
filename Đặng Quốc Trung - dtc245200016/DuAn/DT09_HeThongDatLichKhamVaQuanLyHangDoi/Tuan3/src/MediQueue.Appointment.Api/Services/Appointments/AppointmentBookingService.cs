@@ -36,7 +36,7 @@ public sealed class AppointmentBookingService(MediQueueDbContext db, TimeProvide
         var (_, end) = BusinessTime.ToVietnam(slot.EndAtUtc);
         return AccountServiceResult<AppointmentBookingPreview>.Success(new(slot.Id, slot.DoctorId,
             slot.Doctor.DisplayName, slot.Doctor.Department.Name, slot.Room.Name, date, start, end,
-            patient.FullName, patient.PhoneNumber, slot.RemainingCapacity));
+            patient.FullName, patient.PhoneNumber, slot.RemainingCapacity, slot.Room.Location));
     }
 
     public async Task<AccountServiceResult<AppointmentBookingResponse>> BookAsync(ClaimsPrincipal user, CreateAppointmentRequest request, Guid key, CancellationToken ct)

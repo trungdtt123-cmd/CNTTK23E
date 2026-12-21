@@ -70,4 +70,8 @@ Dừng từng process bằng `Ctrl+C`, rồi bỏ các biến enable tương ứ
 
 Test parser, Hub authorization và tín hiệu qua TestServer đã chạy; **broker end-to-end, WebSocket proxy HTTPS thật, browser visual/JS và SQL-backed flow chưa nghiệm thu** trong phiên công cụ. Không cài Node/browser tool để né giới hạn môi trường.
 
+### Cập nhật giao diện Patient 04.12
+
+`Details.cshtml` gắn `data-realtime-kind="appointment"` ngay cả khi `PendingNumber` chưa có QueueTicket. Client chỉ hiển thị loading khi snapshot thật còn PendingNumber; nếu chờ quá 12 giây chỉ đổi lời hướng dẫn, không phát command hoặc tự đổi trạng thái. Khi `QueueChanged` tới, client tải lại Appointment và Queue snapshot có phân quyền, kiểm tra version/phạm vi và bỏ response cũ theo cơ chế hiện có. Số thật được hiển thị ngay; toast cấp số chỉ phát một lần khi phiên đang theo dõi thấy chuyển từ PendingNumber sang Waiting có số. Reconnect tải snapshot nhưng không phát lại toast. Xem [patient-experience.md](patient-experience.md) để nghiệm thu thủ công.
+
 Smoke 04.11.1: TestServer xác minh cookie/route proxy và tải static client; HTTPS thực tế vẫn **NOT VERIFIED** vì `dotnet dev-certs https --check` báo chưa có certificate hợp lệ. Không tạo/trust certificate hay bỏ kiểm tra TLS chỉ để chạy smoke.

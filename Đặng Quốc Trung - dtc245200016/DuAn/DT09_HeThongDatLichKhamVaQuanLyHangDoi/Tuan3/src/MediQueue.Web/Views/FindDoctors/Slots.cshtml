@@ -5,9 +5,10 @@
     var data = Model.Results;
 }
 <div class="dashboard-page discovery-page">
-    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>@data.DoctorName</h1><p>@data.DepartmentName · Xem khung giờ và số chỗ còn lại.</p></div><a asp-action="Index" class="btn btn-ghost">Tìm bác sĩ khác</a></header>
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>@data.DoctorName</h1><p>@data.DepartmentName · Xem khung giờ và số chỗ còn lại.</p></div><a asp-action="Index" asp-route-keyword="@Context.Request.Query["keyword"]" asp-route-departmentId="@Context.Request.Query["departmentId"]" asp-route-roomId="@Context.Request.Query["roomId"]" asp-route-hasAvailability="@Context.Request.Query["hasAvailability"]" asp-route-page="@Context.Request.Query["searchPage"]" class="btn btn-ghost">Tìm bác sĩ khác</a></header>
     <section class="discovery-panel"><form asp-action="Slots" asp-route-id="@data.DoctorId" method="get" class="discovery-filters">
         <label>Ngày khám<input type="date" name="date" value="@(Model.Query.Date ?? data.FromDate).ToString("yyyy-MM-dd")" /></label>
+        <input type="hidden" name="keyword" value="@Context.Request.Query["keyword"]" /><input type="hidden" name="departmentId" value="@Context.Request.Query["departmentId"]" /><input type="hidden" name="roomId" value="@Context.Request.Query["roomId"]" /><input type="hidden" name="hasAvailability" value="@Context.Request.Query["hasAvailability"]" /><input type="hidden" name="searchPage" value="@Context.Request.Query["searchPage"]" />
         <label class="discovery-check"><input type="checkbox" name="includeUnavailable" value="true" checked="@Model.Query.IncludeUnavailable" /> Hiển thị cả khung giờ hết chỗ</label>
         <button class="btn btn-primary" type="submit">Xem lịch</button>
     </form></section>
@@ -18,17 +19,17 @@
         @foreach(var slot in data.Items){
             <article class="slot-card @(slot.IsAvailable ? "" : "slot-card-unavailable")">
                 <div><strong>@slot.StartTime.ToString("HH:mm") – @slot.EndTime.ToString("HH:mm")</strong><span>@slot.AppointmentDate.ToString("dd/MM/yyyy")</span></div>
-                <p>@slot.RoomName</p>
+                <p>@slot.RoomName @if (!string.IsNullOrWhiteSpace(slot.RoomLocation)) { <span>· @slot.RoomLocation</span> }</p>
                 <p>Đã đặt @slot.BookedCount / @slot.Capacity · Còn @slot.RemainingCapacity chỗ</p>
-                <span class="status-badge @(slot.IsAvailable ? "is-active" : "is-inactive")">@(slot.IsAvailable ? "Còn chỗ" : "Không khả dụng")</span>
+                <span class="status-badge @(slot.IsAvailable ? "is-active" : "is-inactive")">@(slot.IsAvailable ? "Còn chỗ" : slot.RemainingCapacity == 0 ? "Đã đầy" : "Không thể đặt")</span>
                 @if (slot.IsAvailable) { <a asp-controller="Appointments" asp-action="Confirm" asp-route-slotId="@slot.TimeSlotId" class="btn btn-primary">Đặt lịch khám</a> }
                 @if(slot.HasCapacityInvariantViolation){<p class="text-danger">Dữ liệu sức chứa cần được kiểm tra.</p>}
             </article>
         }
         </div>
         <nav class="catalog-pagination" aria-label="Phân trang khung giờ"><span>Trang @data.Page / @Math.Max(1,data.TotalPages)</span><div>
-        @if(data.Page > 1){<a asp-action="Slots" asp-route-id="@data.DoctorId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-fromDate="@Model.Query.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.Query.ToDate?.ToString("yyyy-MM-dd")" asp-route-includeUnavailable="@Model.Query.IncludeUnavailable" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page-1)">Trước</a>}
-        @if(data.Page < data.TotalPages){<a asp-action="Slots" asp-route-id="@data.DoctorId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-fromDate="@Model.Query.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.Query.ToDate?.ToString("yyyy-MM-dd")" asp-route-includeUnavailable="@Model.Query.IncludeUnavailable" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page+1)">Sau</a>}
+        @if(data.Page > 1){<a asp-action="Slots" asp-route-id="@data.DoctorId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-fromDate="@Model.Query.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.Query.ToDate?.ToString("yyyy-MM-dd")" asp-route-roomId="@Model.Query.RoomId" asp-route-keyword="@Context.Request.Query["keyword"]" asp-route-departmentId="@Context.Request.Query["departmentId"]" asp-route-hasAvailability="@Context.Request.Query["hasAvailability"]" asp-route-searchPage="@Context.Request.Query["searchPage"]" asp-route-includeUnavailable="@Model.Query.IncludeUnavailable" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page-1)">Trước</a>}
+        @if(data.Page < data.TotalPages){<a asp-action="Slots" asp-route-id="@data.DoctorId" asp-route-date="@Model.Query.Date?.ToString("yyyy-MM-dd")" asp-route-fromDate="@Model.Query.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.Query.ToDate?.ToString("yyyy-MM-dd")" asp-route-roomId="@Model.Query.RoomId" asp-route-keyword="@Context.Request.Query["keyword"]" asp-route-departmentId="@Context.Request.Query["departmentId"]" asp-route-hasAvailability="@Context.Request.Query["hasAvailability"]" asp-route-searchPage="@Context.Request.Query["searchPage"]" asp-route-includeUnavailable="@Model.Query.IncludeUnavailable" asp-route-pageSize="@data.PageSize" asp-route-page="@(data.Page+1)">Sau</a>}
         </div></nav>
     }
 </div>

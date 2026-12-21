@@ -20,7 +20,7 @@ public sealed record DiscoverableTimeSlot(
     Guid TimeSlotId, Guid DoctorId, string DoctorName, string DepartmentName,
     Guid RoomId, string RoomName, DateOnly AppointmentDate, TimeOnly StartTime,
     TimeOnly EndTime, int Capacity, int BookedCount, int RemainingCapacity,
-    bool IsAvailable, bool HasCapacityInvariantViolation);
+    bool IsAvailable, bool HasCapacityInvariantViolation, string? RoomLocation = null);
 public sealed record DoctorAvailableSlotsPage(
     Guid DoctorId, string DoctorName, string DepartmentName, DateOnly FromDate, DateOnly ToDate,
     IReadOnlyList<DiscoverableTimeSlot> Items, int Page, int PageSize, int TotalCount, int TotalPages);

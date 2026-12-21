@@ -70,7 +70,10 @@ public sealed class AppointmentManagementService(MediQueueDbContext db, TimeProv
         int count = await appointments.CountAsync(ct);
         if ((long)(query.Page - 1) * query.PageSize >= int.MaxValue)
             return Fail<AppointmentPage>(400, "Trang không hợp lệ", "Số trang vượt giới hạn.", "invalid-page");
-        var rows = await appointments.OrderByDescending(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id)
+        IQueryable<BookingEntity> ordered = query.Timeline == "upcoming"
+            ? appointments.OrderBy(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id)
+            : appointments.OrderByDescending(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id);
+        var rows = await ordered
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .Select(a => new
             {

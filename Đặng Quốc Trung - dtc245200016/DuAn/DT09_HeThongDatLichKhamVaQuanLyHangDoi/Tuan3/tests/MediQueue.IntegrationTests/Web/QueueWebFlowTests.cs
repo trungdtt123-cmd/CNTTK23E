@@ -101,6 +101,9 @@ public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixtu
             .Content.ReadAsStringAsync());
         Assert.Contains("Theo dõi hàng đợi", html);
         Assert.Contains("Đang chờ cấp số thứ tự", html);
+        Assert.Contains("data-pending-help", html);
+        Assert.Contains("aria-busy=\"true\"", html);
+        Assert.Contains("Hệ thống đang cấp số thứ tự cho bạn", html);
         Assert.Contains("Làm mới dữ liệu", html);
         Assert.Contains("data-realtime-kind=\"appointment\"", html);
         Assert.Contains("data-realtime-status", html);
@@ -125,6 +128,8 @@ public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixtu
                 $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}"))
                 .Content.ReadAsStringAsync());
             Assert.Contains("008", html);
+            Assert.DoesNotContain("data-pending-help", html);
+            Assert.Contains("data-appointment-status=\"Waiting\"", html);
             Assert.Contains("queue-realtime.js", html);
             Assert.Contains("data-realtime-kind=\"appointment\"", html);
             Assert.Contains("Đang chờ trước bạn", html);

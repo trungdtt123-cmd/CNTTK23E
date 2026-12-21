@@ -55,6 +55,43 @@ public sealed partial class DashboardWebFlowTests : IClassFixture<MediQueueWebFa
         Assert.DoesNotContain("MediQueue Workspace", html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Patient_dashboard_uses_own_appointment_query_and_shows_next_visit()
+    {
+        using HttpClient client = CreateClient();
+        await LoginAsync(client, "patient@mediqueue.test");
+        string html = WebUtility.HtmlDecode(await (await client.GetAsync("/dashboard"))
+            .Content.ReadAsStringAsync());
+        Assert.Contains("Lịch khám sắp tới", html);
+        Assert.Contains("Bác sĩ An", html);
+        Assert.Contains("Đang cấp số", html);
+        Assert.Contains($"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}", html,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);
+    }
+
+    [Fact]
+    public async Task Patient_dashboard_has_empty_and_api_error_states()
+    {
+        using HttpClient client = CreateClient();
+        await LoginAsync(client, "patient@mediqueue.test");
+        factory.BookingApi.NoAppointments = true;
+        try
+        {
+            string empty = await (await client.GetAsync("/dashboard")).Content.ReadAsStringAsync();
+            Assert.Contains("Chưa có lịch khám sắp tới", empty);
+        }
+        finally { factory.BookingApi.NoAppointments = false; }
+        factory.BookingApi.ListUnavailable = true;
+        try
+        {
+            string unavailable = await (await client.GetAsync("/dashboard")).Content.ReadAsStringAsync();
+            Assert.Contains("Chưa tải đủ thông tin lịch khám", unavailable);
+            Assert.DoesNotContain("Chưa có lịch khám sắp tới", unavailable);
+        }
+        finally { factory.BookingApi.ListUnavailable = false; }
+    }
+
     [Theory]
     [InlineData("/css/dashboard-layout.css")]
     [InlineData("/css/dashboard.css")]

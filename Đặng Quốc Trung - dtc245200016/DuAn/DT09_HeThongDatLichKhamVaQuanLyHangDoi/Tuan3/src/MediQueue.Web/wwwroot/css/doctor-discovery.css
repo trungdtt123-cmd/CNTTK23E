@@ -35,3 +35,27 @@
 .booking-actions .btn:disabled { opacity: .65; cursor: wait; }
 @media (max-width: 640px) { .booking-details { grid-template-columns: 1fr; } .booking-actions .btn { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .doctor-card, .slot-card { transition: none; } .doctor-card:hover, .slot-card:hover { transform: none; } }
+
+.patient-queue-card { min-height: 205px; padding: clamp(1.15rem, 3vw, 1.75rem); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.patient-connection { color: var(--muted); font-size: .78rem; }
+.patient-pending { display: flex; align-items: center; gap: 1.2rem; min-height: 118px; padding: 1.2rem; background: var(--primary-soft); border: 1px solid var(--primary-subtle); border-radius: var(--radius-md); }
+.patient-pending strong { display: block; margin-bottom: .35rem; color: var(--text); font-size: 1rem; }
+.patient-pending p { margin: .2rem 0; color: var(--text-secondary); font-size: .85rem; }
+.patient-pending__spinner { flex: 0 0 42px; width: 42px; height: 42px; border: 3px solid var(--primary-subtle); border-top-color: var(--primary); border-radius: 50%; animation: patient-queue-spin .8s linear infinite; }
+.patient-visit-message { padding: .9rem 1rem; color: var(--text-secondary); background: var(--surface-alt); border-radius: var(--radius-control); }
+.patient-visit-message--serving { color: var(--secondary-dark); background: var(--secondary-soft); font-weight: 600; }
+.patient-queue-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.patient-queue-stats > div { min-width: 0; padding: 1rem; background: var(--background); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.patient-queue-stats small { display: block; margin-bottom: .3rem; color: var(--muted); }
+.patient-queue-stats strong { display: block; color: var(--text); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
+.patient-checkin { color: var(--secondary-dark); font-size: .85rem; }
+.patient-queue-arrival { animation: patient-queue-arrival .26s ease-out both; }
+.patient-appointment-mobile { display: none; }
+.patient-appointment-card { display: grid; gap: .45rem; padding: 1rem; background: var(--background); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.patient-appointment-card > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.patient-appointment-card p { margin: 0; color: var(--text-secondary); font-size: .83rem; }
+.patient-appointment-card .btn { justify-self: start; margin-top: .3rem; }
+@keyframes patient-queue-spin { to { transform: rotate(360deg); } }
+@keyframes patient-queue-arrival { from { opacity: .6; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 640px) { .patient-queue-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .patient-pending { align-items: flex-start; } .patient-appointment-mobile { display: grid; gap: .7rem; } .patient-appointments-table { display: none; } }
+@media (prefers-reduced-motion: reduce) { .patient-pending__spinner, .patient-queue-arrival { animation: none; } }

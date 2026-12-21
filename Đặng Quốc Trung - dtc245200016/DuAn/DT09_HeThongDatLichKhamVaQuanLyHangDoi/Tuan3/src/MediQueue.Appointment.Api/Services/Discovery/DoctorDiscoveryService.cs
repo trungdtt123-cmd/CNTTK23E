@@ -120,6 +120,7 @@ public sealed class DoctorDiscoveryService(MediQueueDbContext db, TimeProvider c
                 s.EndAtUtc,
                 s.RoomId,
                 RoomName = s.Room.Name,
+                RoomLocation = s.Room.Location,
                 s.Capacity,
                 s.BookedCount,
                 s.IsActive,
@@ -139,7 +140,7 @@ public sealed class DoctorDiscoveryService(MediQueueDbContext db, TimeProvider c
             return new DiscoverableTimeSlot(s.Id, doctorId, doctor.DisplayName, doctor.DepartmentName,
                 s.RoomId, s.RoomName, date, startTime, endTime, s.Capacity, s.BookedCount,
                 availability.RemainingCapacity, availability.IsAvailable,
-                availability.HasCapacityInvariantViolation);
+                availability.HasCapacityInvariantViolation, s.RoomLocation);
         }).ToArray();
         return AccountServiceResult<DoctorAvailableSlotsPage>.Success(new(doctorId, doctor.DisplayName,
             doctor.DepartmentName, fromDate, toDate, items, q.Page, q.PageSize, count,

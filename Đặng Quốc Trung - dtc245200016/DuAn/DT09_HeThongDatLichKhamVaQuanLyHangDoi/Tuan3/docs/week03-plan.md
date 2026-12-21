@@ -107,6 +107,7 @@ Các giới hạn xuyên suốt:
 - Tra cứu, đặt/hủy lịch, xem lịch và theo dõi hàng đợi bằng MVC responsive.
 - Giữ JWT phía server, loading/empty/error, accessibility và reduced motion.
 - Gate: luồng Patient end-to-end, antiforgery, ownership và trải nghiệm mobile.
+- Đã triển khai giao diện tổng quan, bộ lọc, chọn slot, xác nhận, danh sách và chi tiết theo dữ liệu API; loading PendingNumber và cập nhật số qua snapshot SignalR. Xem [patient-experience.md](patient-experience.md). Nghiệm thu browser/SQL thật vẫn là gate riêng, không suy ra từ TestServer.
 
 ### 04.13 — Quy trình Doctor, Receptionist và Admin
 

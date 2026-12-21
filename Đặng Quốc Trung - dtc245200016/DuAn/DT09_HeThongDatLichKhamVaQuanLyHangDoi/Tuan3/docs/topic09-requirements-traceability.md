@@ -43,7 +43,7 @@ Ký hiệu trạng thái:
 | 7 | Notification Service gửi cập nhật bằng SignalR | `QueueHub`, `RealtimeDispatcher`, Web proxy/client | Hub `/hubs/queues`, Web `/realtime/hubs/queues`, snapshot qua `QueueApiClient`/Appointment API | Hub authorization và phát QueueChanged qua TestServer PASS; browser/proxy HTTPS và broker thật NOT VERIFIED | 04.11 |
 | 8 | Tra cứu lịch hẹn và trạng thái hàng đợi hiện tại | Model/index và snapshot có phân quyền | `AppointmentsController.Details`, `QueuesController.Get`; MVC Details/QueueOverview | Route/Role/MVC test giả PASS; SQL thật và browser realtime NOT VERIFIED | 04.6, 04.9, 04.11 |
 
-Đến 04.11, tám nhóm đều có đường triển khai trong source; yêu cầu 6–7 mới được xác minh ở mức parser/Hub TestServer, chưa có nghiệm thu RabbitMQ→browser thật. Các kết quả test route/MVC dùng service giả không thay thế kiểm thử SQL Server hoặc HTTPS end-to-end.
+Đến 04.12, tám nhóm đều có đường triển khai trong source. Giao diện Patient đã bổ sung tổng quan, đặt lịch và theo dõi PendingNumber/Waiting từ dữ liệu API; yêu cầu 6–7 mới được xác minh ở mức parser/Hub và MVC TestServer, chưa có nghiệm thu RabbitMQ→browser đầy đủ cho mọi trạng thái. Các kết quả test route/MVC dùng service giả không thay thế kiểm thử SQL Server hoặc HTTPS end-to-end. Sáu REST API tối thiểu ở bảng dưới giữ nguyên contract.
 
 ## 4. Sáu REST API tối thiểu của Prompt 04.1
 
