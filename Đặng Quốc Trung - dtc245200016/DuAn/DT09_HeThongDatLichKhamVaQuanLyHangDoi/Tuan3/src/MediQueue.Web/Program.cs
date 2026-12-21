@@ -2,6 +2,7 @@ using MediQueue.Contracts.Health;
 using MediQueue.Web.Authentication;
 using MediQueue.Web.Clients;
 using MediQueue.Web.Configuration;
+using MediQueue.Web.Realtime;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
@@ -27,6 +28,9 @@ builder.Services.AddOptions<BackendApiOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<BackendApiOptions>, BackendApiOptionsValidator>();
+builder.Services.AddOptions<RealtimeProxyOptions>().BindConfiguration(RealtimeProxyOptions.SectionName)
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<RealtimeProxyOptions>, RealtimeProxyOptionsValidator>();
 builder.Services.AddHttpClient<IAccountApiClient, AccountApiClient>((services, client) =>
 {
     BackendApiOptions options = services.GetRequiredService<IOptions<BackendApiOptions>>().Value;
@@ -139,10 +143,13 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseWebSockets();
 
 app.MapStaticAssets();
 app.MapGet("/health", () =>
     Results.Ok(new ServiceStatusResponse("MediQueue.Web", "Healthy")));
+app.Map("/realtime/hubs/queues", RealtimeWebSocketProxy.HandleAsync)
+    .RequireAuthorization();
 app.MapControllerRoute(
         name: "default",
         pattern: "{controller=Home}/{action=Index}/{id?}")

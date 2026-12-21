@@ -5,8 +5,8 @@
     var item = Model.Appointment;
     string status = item.Status switch { "PendingNumber" => "Đang chờ cấp số thứ tự", "Waiting" => "Đang chờ khám", "Serving" => "Đang khám", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => item.Status };
 }
-<div class="dashboard-page discovery-page">
-    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>Chi tiết lịch khám</h1><p>Thông tin và trạng thái mới nhất của lịch khám.</p></div></header>
+<div class="dashboard-page discovery-page" id="realtime-region" data-realtime-kind="@(User.IsInRole("Patient") ? "appointment" : "none")" data-doctor-id="@item.DoctorId" data-service-date="@item.AppointmentDate.ToString("yyyy-MM-dd")" data-appointment-id="@item.AppointmentId" data-queue-version="@(Model.Queue?.Version ?? 0)">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>Chi tiết lịch khám</h1><p>Thông tin và trạng thái mới nhất của lịch khám. @if (User.IsInRole("Patient")) { <small data-realtime-status aria-live="polite">Đang kết nối…</small> }</p></div></header>
     <section class="discovery-panel booking-panel">
         <dl class="booking-details">
             <div><dt>Mã lịch hẹn</dt><dd>@item.AppointmentId</dd></div>
@@ -38,11 +38,11 @@
                 }
                 else if (item.Status == "PendingNumber" || visit?.QueueNumber is null)
                 {
-                    <p class="text-muted mb-0">Đang chờ cấp số thứ tự. Vui lòng làm mới sau ít phút.</p>
+                    <p class="text-muted mb-0">Đặt lịch thành công. Hệ thống đang cấp số thứ tự cho bạn.</p>
                 }
                 else
                 {
-                    <p class="mb-3">@(item.Status switch { "Serving" => "Đã đến lượt khám của bạn.", "Completed" => "Lượt khám đã hoàn thành.", "NoShow" => "Lượt khám được ghi nhận vắng mặt.", _ => visit.CheckedInAtUtc.HasValue ? "Đã xác nhận có mặt, vui lòng chờ đến lượt." : "Vui lòng đến cơ sở y tế để làm thủ tục tiếp nhận." })</p>
+                    <p class="mb-3">@(item.Status switch { "Serving" => "Đã đến lượt khám của bạn.", "Completed" => "Lượt khám của bạn đã hoàn thành.", "NoShow" => "Lượt khám được ghi nhận vắng mặt.", _ => visit.CheckedInAtUtc.HasValue ? "Bạn đã được tiếp nhận. Vui lòng chờ đến lượt khám." : "Vui lòng đến cơ sở y tế để làm thủ tục tiếp nhận." })</p>
                     <div class="row g-3">
                         <div class="col-sm-4"><small>Số của bạn</small><strong class="d-block fs-2">@visit.QueueNumber.Value.ToString("D3")</strong></div>
                         <div class="col-sm-4"><small>Đang phục vụ</small><strong class="d-block fs-2">@(queue?.CurrentServingNumber?.ToString("D3") ?? "—")</strong></div>
@@ -87,7 +87,10 @@
         </div></div>
     </div>
 }
-@if (item.CanCancel)
-{
-    @section Scripts { <script>document.querySelector('[data-cancel-form]')?.addEventListener('submit', function () { const button = this.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = 'Đang xử lý…'; });</script> }
+@section Scripts {
+    @if (item.CanCancel)
+    {
+        <script>document.addEventListener('submit', function (event) { if (event.target.matches('[data-cancel-form]')) { const button = event.target.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = 'Đang xử lý…'; } });</script>
+    }
+    <script src="~/js/queue-realtime.js" asp-append-version="true" defer></script>
 }

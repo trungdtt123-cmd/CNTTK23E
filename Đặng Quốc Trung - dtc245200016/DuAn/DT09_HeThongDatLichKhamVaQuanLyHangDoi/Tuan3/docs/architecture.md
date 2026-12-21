@@ -293,6 +293,7 @@ JWT Access Token của Web API chỉ được giữ phía server MVC, không đ�
 - Cấp số: một `DailyQueue`/Doctor/ngày giữ counter; cập nhật trong transaction; unique index chống trùng.
 - Queue command: chỉ chọn slot đã đến giờ; `call-next` chuyển trực tiếp `Waiting → Serving`; conditional transition và `rowversion` bảo vệ cạnh tranh.
 - Prompt 04.10: Doctor chỉ gọi ticket đã check-in; call-next dùng IdempotencyRequest cùng transaction để tránh gọi người khác khi request lặp. Check-in/Serving/Completed/NoShow ghi QueueChanged Outbox cùng Audit/QueueTransition phù hợp; xem [queue-operations.md](queue-operations.md). SQL race thực tế chưa được kiểm chứng.
+- Prompt 04.11: Notification Service consume hai notification queue bằng manual ACK, xác minh envelope và phát SignalR qua `IHubContext`. Browser dùng cookie Web MVC → WebSocket proxy cùng origin → Notification Hub với JWT gắn phía server; Hub kiểm tra quyền qua Appointment API. Client nhận tín hiệu rồi đọc lại API qua MVC, dùng QueueVersion để chặn snapshot cũ. Xem [realtime-notifications.md](realtime-notifications.md). Không có transaction nguyên tử giữa RabbitMQ ACK và SignalR.
 - Hủy/cấp số cạnh tranh: cả hai đọc/ghi trạng thái trong transaction; Worker không cấp nếu Appointment đã Cancelled; nếu hủy sau khi ticket tạo thì hủy ticket và phát event.
 - Hủy/NoShow không giảm `LastIssuedNumber`; WaitingCount/peopleAhead dùng truy vấn đếm bản ghi chứ không trừ QueueNumber.
 - API không dùng cache làm nguồn quyết định capacity/queue.

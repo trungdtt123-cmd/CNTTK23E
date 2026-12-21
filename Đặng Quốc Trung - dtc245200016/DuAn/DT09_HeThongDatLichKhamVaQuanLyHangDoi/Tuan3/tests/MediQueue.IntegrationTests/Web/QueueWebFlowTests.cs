@@ -7,6 +7,29 @@ namespace MediQueue.IntegrationTests.Web;
 public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixture<MediQueueWebFactory>
 {
     [Fact]
+    public async Task Realtime_proxy_requires_cookie_and_websocket_and_serves_local_client()
+    {
+        using HttpClient anonymous = Client();
+        using HttpResponseMessage denied = await anonymous.GetAsync("/realtime/hubs/queues");
+        Assert.Equal(HttpStatusCode.Redirect, denied.StatusCode);
+        using var anonymousConnect = new HttpRequestMessage(HttpMethod.Connect, "/realtime/hubs/queues")
+        { Version = HttpVersion.Version20 };
+        using HttpResponseMessage deniedConnect = await anonymous.SendAsync(anonymousConnect);
+        Assert.Equal(HttpStatusCode.Redirect, deniedConnect.StatusCode);
+
+        using HttpClient patient = Client();
+        await Login(patient, "patient@mediqueue.test");
+        using HttpResponseMessage nonWebSocket = await patient.GetAsync("/realtime/hubs/queues");
+        Assert.Equal(HttpStatusCode.Forbidden, nonWebSocket.StatusCode);
+        using var connect = new HttpRequestMessage(HttpMethod.Connect, "/realtime/hubs/queues")
+        { Version = HttpVersion.Version20 };
+        using HttpResponseMessage nonWebSocketConnect = await patient.SendAsync(connect);
+        Assert.Equal(HttpStatusCode.Forbidden, nonWebSocketConnect.StatusCode);
+        using HttpResponseMessage script = await patient.GetAsync("/js/queue-realtime.js");
+        Assert.Equal(HttpStatusCode.OK, script.StatusCode);
+    }
+
+    [Fact]
     public async Task Receptionist_sees_check_in_form_with_antiforgery_but_patient_does_not()
     {
         factory.BookingApi.StatusOverride = "Waiting";
@@ -79,6 +102,11 @@ public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixtu
         Assert.Contains("Theo dõi hàng đợi", html);
         Assert.Contains("Đang chờ cấp số thứ tự", html);
         Assert.Contains("Làm mới dữ liệu", html);
+        Assert.Contains("data-realtime-kind=\"appointment\"", html);
+        Assert.Contains("data-realtime-status", html);
+        Assert.Contains("queue-realtime.js", html);
+        Assert.Contains($"data-appointment-id=\"{FakeAppointmentBookingApiClient.AppointmentId:D}\"", html,
+            StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);
     }
 
@@ -97,6 +125,8 @@ public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixtu
                 $"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}"))
                 .Content.ReadAsStringAsync());
             Assert.Contains("008", html);
+            Assert.Contains("queue-realtime.js", html);
+            Assert.Contains("data-realtime-kind=\"appointment\"", html);
             Assert.Contains("Đang chờ trước bạn", html);
             Assert.Contains("Tổng số lượt đang chờ: 2", html);
             Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);

@@ -325,6 +325,8 @@ Endpoint luôn yêu cầu đăng nhập. `waitingCount` là số ticket `Waiting
 
 Prompt 04.10 đã triển khai bốn POST trong bảng. `call-next` **bắt buộc** có `Idempotency-Key` UUID, chỉ chọn ticket đã check-in, đúng Doctor và slot đã tới giờ; `200` với `outcome=NoEligible` khi chưa có bệnh nhân đủ điều kiện. Complete/NoShow dùng ticket ID, Doctor owner; gửi lại ticket đã ở trạng thái đích không ghi thêm. Check-in lặp giữ nguyên thời điểm đầu. Cả bốn command dùng transaction và QueueChanged Outbox; xem [queue-operations.md](queue-operations.md).
 
+Prompt 04.11 giữ nguyên các REST API này. SignalR Hub `/hubs/queues` ở Notification Service có `SubscribeQueue(doctorId, date)`, `UnsubscribeQueue`, `SubscribeAppointment(appointmentId)`, `UnsubscribeAppointment`; mọi subscription xác minh phiên/quyền qua Appointment API. Browser chỉ kết nối Web MVC cùng origin `/realtime/hubs/queues` bằng cookie, không nhận JWT. Event `QueueChanged` chứa ID/ngày/version/thời điểm; `AppointmentCancelled` chứa AppointmentId/thời điểm. Client phải đọc lại REST snapshot, không coi tín hiệu là dữ liệu chính thức. Xem [realtime-notifications.md](realtime-notifications.md).
+
 Ví dụ `POST /queues/{doctorId}/call-next` response:
 
 ```json

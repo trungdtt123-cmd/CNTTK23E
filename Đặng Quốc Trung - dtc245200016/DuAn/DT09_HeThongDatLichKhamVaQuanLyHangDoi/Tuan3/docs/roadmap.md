@@ -48,6 +48,8 @@ Sáu REST API tối thiểu có trong `api.md` đã có route và test qua host 
 
 Prompt 04.10 đã bổ sung bốn command check-in/call-next/complete/no-show và giao diện theo Role. Test route/MVC không thay thế nghiệm thu transaction và concurrency trên SQL Server cô lập; xem [queue-operations.md](queue-operations.md).
 
+Prompt 04.11 đã thêm consumer Notification Service, SignalR Hub, proxy Web MVC và client đồng bộ snapshot. Parser/Hub test không thay thế kiểm tra RabbitMQ–HTTPS–browser end-to-end; xem [realtime-notifications.md](realtime-notifications.md).
+
 ## 4. Chiến lược kiểm thử tăng dần
 
 | Lớp | Trọng tâm |

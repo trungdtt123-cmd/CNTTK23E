@@ -85,6 +85,7 @@ Tệp này áp dụng cho toàn bộ cây thư mục `DuAn/DT09_HeThongDatLichKh
 - Người dùng phải đăng nhập để theo dõi queue; không công khai dữ liệu Patient khác.
 - Hủy hợp lệ phải giải phóng chỗ đúng một lần.
 - SignalR client phải tự kết nối lại và tải snapshot sau khi kết nối lại.
+- Prompt 04.11: Notification Service chỉ consume `QueueChanged`/`AppointmentCancelled` và phát invalidation qua SignalR; không ghi SQL hoặc nhận command nghiệp vụ. Web proxy WebSocket cùng origin, JWT từ session store phía server; Hub phải kiểm tra quyền tài nguyên qua API trước khi vào group và trước khi phát. Consumer mặc định tắt; không bật trên vhost `mediqueue` trong test tự động. Xem `docs/realtime-notifications.md`.
 
 ## 6. Quy ước tài liệu và mã nguồn
 

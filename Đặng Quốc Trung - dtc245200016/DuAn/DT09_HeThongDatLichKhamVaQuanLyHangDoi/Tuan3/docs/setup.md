@@ -101,9 +101,9 @@ Prompt 03.2 không cần thay đổi schema hay Migration. Mọi Migration mới
 - Issuer `MediQueue.Appointment.Api`, audience `MediQueue.Web`, lifetime 30 phút, HS256 và clock skew tối đa 30 giây; signing key chỉ ở User Secrets/biến môi trường.
 - Xem lệnh cấu hình, bootstrap và kiểm tra tại [authentication.md](authentication.md).
 
-## 8. Chức năng chưa triển khai
+## 8. Hiện trạng Tuan3
 
-Dashboard theo bốn Role và quản lý người dùng Admin-only đã triển khai. Migration Prompt 03.5 đã được sinh viên apply và xác minh read-only; không chạy lại migration. Cách chạy và nghiệm thu `/Users` xem [user-management.md](user-management.md). Chưa triển khai CRUD danh mục, lịch làm việc, lịch hẹn, hàng đợi, RabbitMQ business flow hoặc SignalR nghiệp vụ.
+Dashboard theo bốn Role, quản lý người dùng, danh mục, hồ sơ bác sĩ/bệnh nhân, lịch/slot, đặt/hủy lịch và hàng đợi đã có mã nguồn trong Tuan3. Prompt 04.11 bổ sung Notification Service và SignalR; consumer mặc định tắt, end-to-end với broker/HTTPS/browser chưa nghiệm thu. Migration Prompt 03.5 đã được sinh viên apply và xác minh read-only; không chạy lại migration. Xem [quy trình realtime](realtime-notifications.md) và [nhật ký tiến độ](progress.md).
 
 ### Kiểm tra Dashboard thủ công
 
@@ -112,7 +112,7 @@ Dashboard theo bốn Role và quản lý người dùng Admin-only đã triển 
 3. Xác minh redirect `/dashboard`, nội dung/nhãn Role, sidebar responsive, Profile/ChangePassword và Logout.
 4. SQL Server vẫn là `LAPTOP-AQFGUM9Q\SQLEXPRESS`, database `MediQueue`; không chạy Migration hoặc seed cho Dashboard.
 
-Nền tảng hiện có MVC/API host, Domain/EF, Identity, backend JWT/account management, MVC Cookie/token store/UI account, Dashboard theo bốn Role và quản lý User/Department/Room/Doctor/Patient. Chưa có sáu API đặt lịch/hàng đợi trong baseline nội bộ, booking/queue transaction, RabbitMQ business flow hoặc SignalR Hub.
+Sáu REST API tối thiểu của Đề tài 09 đã có route và logic; mức nghiệm thu SQL/broker/browser thật được ghi riêng trong [ma trận truy vết](topic09-requirements-traceability.md), không suy ra PASS từ build hoặc test giả.
 
 ## 9. Giới hạn vận hành phiên MVC
 
@@ -120,4 +120,10 @@ Nền tảng hiện có MVC/API host, Domain/EF, Identity, backend JWT/account m
 - Cookie `.MediQueue.Auth` luôn Secure nên trình duyệt phải dùng `https://localhost:7102`.
 - Development dùng Data Protection ephemeral và token store in-memory nên restart làm mất phiên. Non-Development dùng `.data-protection` (đã ignore) + Windows DPAPI; không xóa/regenerate key tùy tiện. Môi trường nhiều instance cần key ring/cache dùng chung trước khi scale-out.
 - Không đặt `Jwt:SigningKey`, connection string hoặc token trong `appsettings*.json`.
+
+## 10. Notification Service từ Prompt 04.11
+
+`MediQueue.Notification.Service` có UserSecretsId riêng; cấu hình không nhạy cảm trong `appsettings.json`, consumer mặc định tắt. Để vận hành trên vhost `mediqueue`, cần cung cấp `Notification:Password` trong User Secrets **của project Notification Service** hoặc biến môi trường `Notification__Password` trong Terminal chạy service; không chép secret từ API/Worker vào Git. API authorization dùng `https://localhost:7101/`, Web proxy dùng `wss://localhost:7103/hubs/queues`; cần HTTPS certificate tin cậy, không bypass TLS. Trước khi bật consumer, review và provision riêng notification DLQ binding `notification.failed.v1`, kiểm tra backlog hai queue; xem [realtime-notifications.md](realtime-notifications.md).
+
+Checkpoint 04.11.1: `Notification:Password` đã được lưu vào User Secrets riêng và kiểm tra khớp credential app hiện có, không ghi Git. Máy trong phiên công cụ chưa có HTTPS development certificate hợp lệ; Management API không cho `mediqueue_app` đọc topology. **Chưa** bật consumer hoặc provision DLQ trên vhost nghiệp vụ. Cần dùng phiên quản trị local được phép để xem backlog và duyệt DLQ trước khi chạy bốn Terminal.
 

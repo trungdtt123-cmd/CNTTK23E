@@ -2,12 +2,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MediQueue.Contracts\MediQueue.Contracts.csproj" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
   </ItemGroup>
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>MediQueue.Tuan3.Notification.Service-dtc245200016</UserSecretsId>
   </PropertyGroup>
 
 </Project>

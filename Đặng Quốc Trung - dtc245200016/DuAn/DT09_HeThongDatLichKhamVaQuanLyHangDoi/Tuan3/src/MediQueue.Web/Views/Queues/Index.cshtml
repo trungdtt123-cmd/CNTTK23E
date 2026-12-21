@@ -4,8 +4,8 @@
     ViewData["Title"] = "Tra cứu hàng đợi";
     var queue = Model.Summary;
 }
-<div class="dashboard-page discovery-page">
-    <header class="dashboard-page-heading"><div><span class="eyebrow">Hàng đợi khám</span><h1>Tra cứu hàng đợi</h1><p>Theo dõi số đang phục vụ và các lượt chờ theo ngày khám.</p></div></header>
+<div class="dashboard-page discovery-page" id="realtime-region" data-realtime-kind="queue" data-doctor-id="@queue?.DoctorId" data-service-date="@queue?.ServiceDate.ToString("yyyy-MM-dd")" data-queue-version="@(queue?.Version ?? 0)">
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Hàng đợi khám</span><h1>Tra cứu hàng đợi</h1><p>Theo dõi số đang phục vụ và các lượt chờ theo ngày khám. @if (queue is not null) { <small data-realtime-status aria-live="polite">Đang kết nối…</small> }</p></div></header>
     <section class="discovery-panel booking-panel">
         <form method="get" asp-action="Index" id="queue-filter-form" class="row g-3 align-items-end mb-4">
             @if (User.IsInRole("Doctor"))
@@ -76,6 +76,6 @@
     </section>
 </div>
 @section Scripts {
-    <script>document.getElementById('queue-filter-form')?.addEventListener('submit', function () { const button = this.querySelector('button[type="submit"]'); if (button) { button.disabled = true; button.textContent = 'Đang tải…'; } });</script>
-    <script>document.querySelectorAll('[data-queue-command]').forEach(form => form.addEventListener('submit', function () { const button = this.querySelector('button[type="submit"]'); if (button) { button.disabled = true; button.textContent = 'Đang xử lý…'; } }));</script>
+    <script>document.addEventListener('submit', function (event) { const form = event.target; if (form.matches('#queue-filter-form, [data-queue-command]')) { const button = form.querySelector('button[type="submit"]'); if (button) { button.disabled = true; button.textContent = form.id === 'queue-filter-form' ? 'Đang tải…' : 'Đang xử lý…'; } } });</script>
+    <script src="~/js/queue-realtime.js" asp-append-version="true" defer></script>
 }

@@ -96,6 +96,8 @@ Các giới hạn xuyên suốt:
 
 ### 04.11 — Notification Service và SignalR
 
+Đã triển khai Notification consumer cho QueueChanged/AppointmentCancelled, Hub có quyền theo tài nguyên, Web proxy và client snapshot/reconnect. Consumer mặc định tắt; broker/HTTPS/browser end-to-end còn NOT VERIFIED. Xem [realtime-notifications.md](realtime-notifications.md).
+
 - Consumer nhận `QueueChanged` qua RabbitMQ rồi phát SignalR; không phát trực tiếp từ transaction nghiệp vụ.
 - Hub xác thực và kiểm tra quyền group ở server; client reconnect và tải snapshot sau reconnect.
 - Gate: group isolation, duplicate event, reconnect/version và không lộ PII.
