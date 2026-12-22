@@ -11,15 +11,19 @@ namespace MediQueue.Appointment.Api.Controllers;
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class DoctorsController(IDoctorManagementService service) : ControllerBase
 {
+    // Chức năng: Lấy danh sách bác sĩ.
     [HttpGet, Authorize(Roles = SystemRoles.Admin)]
     public async Task<IActionResult> Index([FromQuery] DoctorListQuery query, CancellationToken token) => Result(await service.GetAsync(query, token));
 
+    // Chức năng: Lấy chi tiết bác sĩ.
     [HttpGet("{id:guid}"), Authorize(Roles = SystemRoles.Admin)]
     public async Task<IActionResult> Details(Guid id, CancellationToken token) => Result(await service.GetAsync(id, token));
 
+    // Chức năng: Lấy dữ liệu lựa chọn để tạo hồ sơ bác sĩ.
     [HttpGet("create-options"), Authorize(Roles = SystemRoles.Admin)]
     public async Task<IActionResult> CreateOptions(CancellationToken token) => Result(await service.GetCreateOptionsAsync(token));
 
+    // Chức năng: Tạo hồ sơ bác sĩ.
     [HttpPost, Authorize(Roles = SystemRoles.Admin)]
     public async Task<IActionResult> Create(CreateDoctorProfileRequest request, CancellationToken token)
     {
@@ -27,9 +31,11 @@ public sealed class DoctorsController(IDoctorManagementService service) : Contro
         return result.Succeeded ? CreatedAtAction(nameof(Details), new { id = result.Value!.Id }, result.Value) : Problem(result.Error!);
     }
 
+    // Chức năng: Cập nhật hồ sơ bác sĩ.
     [HttpPut("{id:guid}"), Authorize(Roles = SystemRoles.Admin)]
     public async Task<IActionResult> Update(Guid id, UpdateDoctorProfileRequest request, CancellationToken token) => Result(await service.UpdateAsync(User, id, request, token));
 
+    // Chức năng: Lấy hồ sơ bác sĩ hiện tại.
     [HttpGet("me"), Authorize(Roles = SystemRoles.Doctor)]
     public async Task<IActionResult> Me(CancellationToken token) => Result(await service.GetSelfAsync(User, token));
 

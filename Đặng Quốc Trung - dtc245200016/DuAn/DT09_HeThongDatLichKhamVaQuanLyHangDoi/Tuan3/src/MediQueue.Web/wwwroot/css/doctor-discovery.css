@@ -59,3 +59,21 @@
 @keyframes patient-queue-arrival { from { opacity: .6; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 640px) { .patient-queue-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .patient-pending { align-items: flex-start; } .patient-appointment-mobile { display: grid; gap: .7rem; } .patient-appointments-table { display: none; } }
 @media (prefers-reduced-motion: reduce) { .patient-pending__spinner, .patient-queue-arrival { animation: none; } }
+
+/* Staff screens share the existing cards and tokens while using the full workspace width. */
+.staff-page { max-width: none; }
+.queue-workspace-panel, .staff-appointment-panel { max-width: none; min-width: 0; }
+.queue-workspace-panel .table-responsive, .staff-appointments-table { max-width: 100%; }
+.queue-ticket-table .table, .staff-appointments-table .table { min-width: 810px; }
+.queue-ticket-table th, .staff-appointments-table th { white-space: nowrap; color: var(--text-secondary); font-size: .78rem; }
+.queue-ticket-table td, .staff-appointments-table td { min-width: 84px; vertical-align: middle; }
+.queue-ticket-table td:nth-child(2), .staff-appointments-table td:nth-child(3) { min-width: 140px; overflow-wrap: normal; }
+.queue-ticket-table .btn, .staff-appointments-table .btn { white-space: nowrap; }
+.queue-group-row th { padding: .7rem 1rem; color: var(--text-secondary); background: var(--surface-alt); font-size: .8rem; font-weight: 600; }
+.queue-serving-empty { padding: 1.25rem; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.queue-serving-empty p { color: var(--text-secondary); }
+.staff-appointment-mobile, .staff-queue-mobile { display: none; }
+.queue-workspace-panel :is(.btn, .form-control, .form-select):focus-visible,
+.staff-appointment-panel :is(.btn, .form-control, .form-select):focus-visible { outline: 3px solid var(--primary-subtle); outline-offset: 2px; }
+@media (max-width: 575.98px) { .queue-workspace-panel, .staff-appointment-panel { padding: 1rem; } .queue-serving-empty form { display: grid; gap: .65rem; } .queue-serving-empty .btn { justify-self: start; } }
+@media (max-width: 640px) { .staff-appointment-mobile, .staff-queue-mobile { display: grid; gap: .7rem; } .staff-appointments-table, .queue-ticket-table { display: none; } }

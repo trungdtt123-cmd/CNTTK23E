@@ -43,14 +43,14 @@ Ký hiệu trạng thái:
 | 7 | Notification Service gửi cập nhật bằng SignalR | `QueueHub`, `RealtimeDispatcher`, Web proxy/client | Hub `/hubs/queues`, Web `/realtime/hubs/queues`, snapshot qua `QueueApiClient`/Appointment API | Hub authorization và phát QueueChanged qua TestServer PASS; browser/proxy HTTPS và broker thật NOT VERIFIED | 04.11 |
 | 8 | Tra cứu lịch hẹn và trạng thái hàng đợi hiện tại | Model/index và snapshot có phân quyền | `AppointmentsController.Details`, `QueuesController.Get`; MVC Details/QueueOverview | Route/Role/MVC test giả PASS; SQL thật và browser realtime NOT VERIFIED | 04.6, 04.9, 04.11 |
 
-Đến 04.12, tám nhóm đều có đường triển khai trong source. Giao diện Patient đã bổ sung tổng quan, đặt lịch và theo dõi PendingNumber/Waiting từ dữ liệu API; yêu cầu 6–7 mới được xác minh ở mức parser/Hub và MVC TestServer, chưa có nghiệm thu RabbitMQ→browser đầy đủ cho mọi trạng thái. Các kết quả test route/MVC dùng service giả không thay thế kiểm thử SQL Server hoặc HTTPS end-to-end. Sáu REST API tối thiểu ở bảng dưới giữ nguyên contract.
+Đến 04.13, tám nhóm đều có đường triển khai trong source. Giao diện Patient đã bổ sung tổng quan, đặt lịch và theo dõi PendingNumber/Waiting; Doctor/Receptionist/Admin có dashboard và hàng đợi theo đúng phạm vi API, trong đó Doctor gọi/hoàn thành/NoShow và Receptionist check-in qua command hiện có. Yêu cầu 6–7 mới được xác minh ở mức parser/Hub và MVC TestServer, chưa có nghiệm thu RabbitMQ→browser đầy đủ cho mọi trạng thái. Các kết quả test route/MVC dùng service giả không thay thế kiểm thử SQL Server hoặc HTTPS end-to-end. Sáu REST API tối thiểu ở bảng dưới giữ nguyên contract. Xem [staff-workspace.md](staff-workspace.md).
 
 ## 4. Sáu REST API tối thiểu của Prompt 04.1
 
 | Route bắt buộc | Thiết kế | Triển khai/kiểm thử | Ghi chú |
 |---|---|---|---|
-| `GET /doctors` | Đã thiết kế | Đã triển khai; API integration test route/Role PASS | DTO Patient, tách `GET /api/doctors` quản trị; SQL thật NOT VERIFIED |
-| `GET /doctors/{id}/slots` | Đã thiết kế | Đã triển khai; API integration test route/Role PASS | Slot còn chỗ theo `BookedCount`; SQL thật NOT VERIFIED |
+| `GET /doctors` | Đã thiết kế | Đã triển khai; anonymous API/MVC test PASS | DTO công khai, tách `GET /api/doctors` quản trị; SQL read-only PASS |
+| `GET /doctors/{id}/slots` | Đã thiết kế | Đã triển khai; anonymous API/MVC test PASS | Slot còn chỗ theo `BookedCount`; SQL read-only PASS |
 | `POST /appointments` | Đã thiết kế | Đã triển khai; route/Role/idempotency test giả PASS | SQL Server transaction/concurrency NOT VERIFIED; ghi outbox, không cấp số đồng bộ |
 | `DELETE /appointments/{id}` | Đã thiết kế | Đã triển khai; API/MVC route test giả PASS | Ownership, hạn hủy và giải phóng chỗ trong transaction; SQL thật NOT VERIFIED |
 | `GET /appointments/{id}` | Đã thiết kế | Đã triển khai cho bốn Role; route test giả PASS | Patient/Doctor scoped; truy vấn SQL thật NOT VERIFIED |
@@ -78,4 +78,8 @@ Khi giảng viên cung cấp đặc tả chi tiết, cần:
 2. Đối chiếu từng yêu cầu với baseline hiện tại.
 3. Sửa nhãn nguồn và khoảng trống; không tự thêm hoặc bỏ yêu cầu.
 4. Cập nhật `requirements.md`, `api.md`, `roadmap.md` và báo cáo nghiệm thu tương ứng.
+
+### Cập nhật Prompt 04.13.4
+
+`GET /doctors` và `GET /doctors/{id}/slots` đã mở anonymous chỉ đọc với DTO discovery hiện có; `/api/doctors` quản trị, `POST /appointments`, lịch cá nhân và queue vẫn được bảo vệ. MVC public đi từ trang chủ → bác sĩ → slot → Login/Register nếu cần → GET preview Patient → POST xác nhận. SQL discovery được kiểm tra bằng test opt-in chỉ đọc; browser thực và broker end-to-end cần nghiệm thu riêng.
 

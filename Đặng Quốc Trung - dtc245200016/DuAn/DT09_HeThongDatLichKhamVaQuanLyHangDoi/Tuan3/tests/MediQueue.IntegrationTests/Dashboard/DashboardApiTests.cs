@@ -15,6 +15,18 @@ public sealed class DashboardApiTests(DashboardApiFactory factory) : IClassFixtu
     }
 
     [Theory]
+    [InlineData("Patient")]
+    [InlineData("Doctor")]
+    public async Task Patient_and_doctor_cannot_read_staff_doctor_activity(string role)
+    {
+        using HttpClient client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        using HttpResponseMessage response = await client.GetAsync(
+            "/api/dashboard/doctor-activity?date=2027-01-04&page=1");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("Admin")]
     [InlineData("Doctor")]
     [InlineData("Receptionist")]

@@ -9,6 +9,7 @@ namespace MediQueue.Appointment.Api.Controllers;
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class QueueTicketsController(IQueueCommandService commands) : ControllerBase
 {
+    // Chức năng: Hoàn thành lượt khám.
     [HttpPost("{ticketId:guid}/complete")]
     public async Task<IActionResult> Complete(Guid ticketId, CancellationToken ct)
     {
@@ -16,6 +17,7 @@ public sealed class QueueTicketsController(IQueueCommandService commands) : Cont
         return Result(result);
     }
 
+    // Chức năng: Xác nhận bệnh nhân vắng mặt khi đến lượt.
     [HttpPost("{ticketId:guid}/no-show")]
     public async Task<IActionResult> NoShow(Guid ticketId, CancellationToken ct)
     {

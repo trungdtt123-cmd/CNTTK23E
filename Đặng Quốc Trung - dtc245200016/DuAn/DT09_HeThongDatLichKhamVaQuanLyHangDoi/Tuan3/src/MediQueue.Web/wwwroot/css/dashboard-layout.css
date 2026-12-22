@@ -59,6 +59,10 @@
 .sidebar-link:active { transform: scale(.985); }
 .sidebar-link.active { color: var(--role-accent); background: var(--role-soft); }
 .sidebar-link.active::before { opacity: 1; transform: scaleY(1); }
+.sidebar-badge { margin-left: auto; min-width: 1.35rem; height: 1.35rem; padding: 0 .28rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #c52940; color: #fff; font-size: .66rem; font-weight: 700; line-height: 1; flex: 0 0 auto; }
+.sidebar-badge[hidden] { display: none; }
+.sidebar-badge:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:is(.sidebar-is-collapsed, .sidebar-preference-collapsed) .sidebar-badge { position: absolute; right: .1rem; top: .1rem; margin: 0; min-width: 1.15rem; height: 1.15rem; font-size: .58rem; }
 .sidebar-footer { display: grid; gap: .3rem; margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border); }
 .sidebar-footer form { margin: 0; }
 .sidebar-logout:hover { color: var(--error); background: var(--error-soft); }

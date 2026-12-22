@@ -87,6 +87,8 @@ public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixtu
                 $"/queue-overview?doctorId={FakeQueueApiClient.DoctorId:D}&date=2027-01-04"))
                 .Content.ReadAsStringAsync());
             Assert.DoesNotContain("Gọi bệnh nhân tiếp theo", adminHtml);
+            Assert.DoesNotContain("<th>Bệnh nhân</th>", adminHtml);
+            Assert.DoesNotContain("<p>Bệnh nhân:", adminHtml);
         }
         finally { factory.QueueApi.EnableCallNext = false; }
     }
@@ -200,6 +202,57 @@ public sealed class QueueWebFlowTests(MediQueueWebFactory factory) : IClassFixtu
         Assert.Contains("Đang phục vụ", html);
         Assert.Contains("Phòng 101", html);
         Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html);
+    }
+
+    [Fact]
+    public async Task Queue_defaults_to_vietnam_date_and_hides_technical_version()
+    {
+        using HttpClient client = Client();
+        await Login(client, "doctor@mediqueue.test");
+        string html = WebUtility.HtmlDecode(await (await client.GetAsync("/queue-overview"))
+            .Content.ReadAsStringAsync());
+        string today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd");
+        Assert.Contains($"name=\"date\" value=\"{today}\"", html);
+        Assert.Contains("Danh sách lượt khám", html);
+        Assert.Contains("staff-queue-mobile", html);
+        Assert.DoesNotContain("Phiên bản hàng đợi:", html);
+    }
+
+    [Fact]
+    public async Task Call_next_timeout_keeps_same_idempotency_key_on_retry_form()
+    {
+        factory.QueueApi.EnableCallNext = true;
+        factory.QueueApi.CallNextUnavailable = true;
+        try
+        {
+            using HttpClient client = Client();
+            await Login(client, "doctor@mediqueue.test");
+            string path = $"/queue-overview?doctorId={FakeQueueApiClient.DoctorId:D}&date=2027-01-04";
+            string html = await (await client.GetAsync(path)).Content.ReadAsStringAsync();
+            string key = Regex.Match(html, "name=\"idempotencyKey\" value=\"([^\"]+)\"").Groups[1].Value;
+            string antiforgery = WebUtility.HtmlDecode(Regex.Match(html,
+                "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value);
+            Assert.True(Guid.TryParse(key, out Guid parsedKey));
+            using HttpResponseMessage response = await client.PostAsync("/queue-overview/call-next",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["doctorId"] = FakeQueueApiClient.DoctorId.ToString("D"),
+                    ["date"] = "2027-01-04",
+                    ["idempotencyKey"] = key,
+                    ["__RequestVerificationToken"] = antiforgery
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal(parsedKey, factory.QueueApi.LastCallNextKey);
+            Assert.Contains($"retryKey={key}", response.Headers.Location!.OriginalString);
+            string retry = await (await client.GetAsync(response.Headers.Location!)).Content.ReadAsStringAsync();
+            string retryKey = Regex.Match(retry, "name=\"idempotencyKey\" value=\"([^\"]+)\"").Groups[1].Value;
+            Assert.Equal(key, retryKey);
+        }
+        finally
+        {
+            factory.QueueApi.EnableCallNext = false;
+            factory.QueueApi.CallNextUnavailable = false;
+        }
     }
 
     [Fact]

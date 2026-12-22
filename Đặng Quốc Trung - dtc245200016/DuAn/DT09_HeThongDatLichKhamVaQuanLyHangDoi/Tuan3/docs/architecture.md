@@ -344,3 +344,7 @@ Module Appointment 04.6 áp dụng scope theo Identity trong API trước filter
 - Chứng chỉ Development và cách định tuyến HTTPS/WSS giữa các tiến trình Windows; port local đã chốt là API `5101/7101`, Web `5102/7102`, Notification `5103/7103`.
 - Thời hạn cụ thể của JWT Access Token và ngưỡng timeout kết nối SignalR.
 
+## Website công khai (Prompt 04.13.4)
+
+MVC dùng `_Layout` cho `/`, `/find-doctors` và trang slot; Dashboard và dữ liệu cá nhân vẫn dùng `_DashboardLayout` với Cookie/session/JWT phía server. `HomeController` và `FindDoctorsController` gọi typed client tới hai GET discovery `AllowAnonymous` của Appointment API; controller quản trị Doctor/User không đổi quyền. Guest là trạng thái chưa xác thực, không có Role trong Identity. Nút đặt lịch đi tới GET `/my-appointments/confirm/{slotId}` có quyền Patient. Cookie challenge chuyển tới Login; sau login Patient, URL nội bộ được kiểm tra theo mẫu xác nhận slot cùng `doctorId`/`date` hợp lệ, sau đó API tải lại preview. POST booking vẫn dùng transaction, outbox và luồng Worker/SignalR cũ. Không đặt lịch tự động sau login.
+

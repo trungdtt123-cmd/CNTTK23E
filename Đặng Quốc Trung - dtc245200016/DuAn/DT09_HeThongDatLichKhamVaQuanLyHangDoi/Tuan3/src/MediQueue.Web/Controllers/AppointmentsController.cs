@@ -14,14 +14,35 @@ public sealed class AppointmentsController(IAppointmentBookingApiClient api, IQu
     IMvcAuthenticationService authentication) : Controller
 {
     [HttpGet("confirm/{slotId:guid}"), Authorize(Roles = "Patient")]
-    public async Task<IActionResult> Confirm(Guid slotId, CancellationToken ct)
+    public async Task<IActionResult> Confirm(Guid slotId, [FromQuery] Guid? doctorId,
+        [FromQuery] DateOnly? date, CancellationToken ct)
     {
         AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
         if (session is null) return Expired();
         ApiClientResult<AppointmentBookingPreview> result = await api.PreviewAsync(session.AccessToken, slotId, ct);
-        if (!result.Succeeded) return Error(result.Problem!);
+        if (!result.Succeeded)
+        {
+            if (result.Problem!.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
+            {
+                Response.StatusCode = StatusCodes.Status409Conflict;
+                return View(new AppointmentConfirmationViewModel
+                {
+                    TimeSlotId = slotId,
+                    DoctorId = doctorId,
+                    AppointmentDate = date,
+                    ErrorMessage = "Khung giờ bạn chọn không còn khả dụng. Vui lòng chọn khung giờ khác."
+                });
+            }
+            return Error(result.Problem);
+        }
         return View(new AppointmentConfirmationViewModel
-        { TimeSlotId = slotId, IdempotencyKey = Guid.NewGuid(), Preview = result.Value });
+        {
+            TimeSlotId = slotId,
+            IdempotencyKey = Guid.NewGuid(),
+            Preview = result.Value,
+            DoctorId = result.Value!.DoctorId,
+            AppointmentDate = result.Value.AppointmentDate
+        });
     }
 
     [HttpPost("confirm", Name = "ConfirmAppointmentBooking"), Authorize(Roles = "Patient"), ValidateAntiForgeryToken]
@@ -88,7 +109,14 @@ public sealed class AppointmentsController(IAppointmentBookingApiClient api, IQu
         AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
         if (session is null) return Expired();
         ApiClientResult<AppointmentPage> result = await api.ListAsync(session.AccessToken, query, ct);
-        return result.Succeeded ? View(new AppointmentListViewModel(result.Value!, query)) : Error(result.Problem!);
+        if (!result.Succeeded) return Error(result.Problem!);
+        if (User.IsInRole("Patient") || User.IsInRole("Doctor"))
+            return View(new AppointmentListViewModel(result.Value!, query));
+        var doctors = await queues.DoctorsAsync(session.AccessToken, ct);
+        if (doctors.Problem?.StatusCode == HttpStatusCode.Unauthorized) return Expired();
+        if (doctors.Problem?.StatusCode == HttpStatusCode.Forbidden)
+            return RedirectToAction("AccessDenied", "Account");
+        return View(new AppointmentListViewModel(result.Value!, query, doctors.Value, !doctors.Succeeded));
     }
 
     [HttpPost("{id:guid}/cancel", Name = "CancelAppointment"), ValidateAntiForgeryToken]

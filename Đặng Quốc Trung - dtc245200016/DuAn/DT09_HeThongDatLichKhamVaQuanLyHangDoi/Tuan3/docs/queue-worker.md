@@ -36,15 +36,15 @@ Tại thư mục `DuAn\DT09_HeThongDatLichKhamVaQuanLyHangDoi\Tuan3`:
 ```powershell
 # Terminal 1 — API. Chỉ bật sau khi đã xem xét Outbox pending.
 $env:RabbitMq__DispatcherEnabled = 'true'
-dotnet run --project .\src\MediQueue.Appointment.Api --launch-profile https
+dotnet run --project .\src\MediQueue.Appointment.Api --launch-profile https --no-build
 
 # Terminal 2 — Web MVC, trong một PowerShell khác.
-dotnet run --project .\src\MediQueue.Web --launch-profile https
+dotnet run --project .\src\MediQueue.Web --launch-profile https --no-build
 
 # Terminal 3 — Worker, trong một PowerShell khác.
 # Project có launch profile Development và secret store riêng.
 $env:QueueWorker__WorkerEnabled = 'true'
-dotnet run --project .\src\MediQueue.Queue.Worker --launch-profile MediQueue.Queue.Worker
+dotnet run --project .\src\MediQueue.Queue.Worker --launch-profile MediQueue.Queue.Worker --no-build
 ```
 
 Để dừng: `Ctrl+C` trong từng terminal; sau đó `Remove-Item Env:QueueWorker__WorkerEnabled` ở terminal Worker và `Remove-Item Env:RabbitMq__DispatcherEnabled` ở terminal API. Không bật Worker trong terminal dùng cho automated test trên vhost nghiệp vụ.

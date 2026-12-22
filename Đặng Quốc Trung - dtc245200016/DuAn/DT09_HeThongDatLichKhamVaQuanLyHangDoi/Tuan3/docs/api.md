@@ -1,8 +1,14 @@
 # Thiết kế RESTful API dự kiến
 
+## Dashboard vận hành (04.13.1–04.13.2)
+
+- `GET /api/dashboard/operational-summary?date=yyyy-MM-dd` yêu cầu JWT, chỉ trả tổng hợp trong phạm vi Role/danh tính. Bỏ `date` dùng ngày Việt Nam hiện tại để tính sidebar badge; Dashboard truyền ngày được chọn. Các trường `*Today` trong contract cũ mang phạm vi `ServiceDate` của response khi có bộ lọc ngày. Patient/Doctor vẫn chỉ thấy phạm vi của mình. Không có PII trong response.
+- `GET /api/dashboard/doctor-activity?date=yyyy-MM-dd&page=1` chỉ cho Admin/Receptionist; phân trang 12 bác sĩ có Appointment trong ngày, aggregate Appointment và QueueTicket theo bác sĩ. Không trả tên/số điện thoại Patient; Receptionist/Admin chỉ đọc, không tạo quyền command mới.
+- `GET /appointments?timeline=checkin&from=yyyy-MM-dd&to=yyyy-MM-dd` chỉ cho Receptionist, Waiting có ticket Waiting và chưa check-in trong một ngày. `timeline=closed` chỉ cho Admin/Receptionist, gồm Cancelled và NoShow. Cả hai vẫn chịu phân trang tối đa 50 dòng API. Ngày nghiệp vụ quy đổi theo Việt Nam.
+
 ## Hai API discovery bắt buộc đã triển khai
 
-`GET /doctors` và `GET /doctors/{id}/slots` yêu cầu JWT Role `Patient`; khách chưa đăng nhập nhận 401. Chúng tách khỏi `/api/doctors` quản trị. Danh sách hỗ trợ `keyword`, `departmentId`, `roomId`, `date`, `hasAvailability`, `page`, `pageSize`. Slot hỗ trợ `date` hoặc cặp `fromDate`/`toDate` tối đa 30 ngày, `roomId`, `includeUnavailable`, phân trang. Mặc định chỉ trả slot còn chỗ và chưa bắt đầu; ngày không có slot trả 200 với `items: []`. Bác sĩ không khả dụng trả 404; bộ lọc sai trả 400.
+`GET /doctors` và `GET /doctors/{id}/slots` cho phép anonymous và Patient; JWT là tùy chọn. Chúng tách khỏi `/api/doctors` quản trị. Danh sách hỗ trợ `keyword`, `departmentId`, `roomId`, `date`, `hasAvailability`, `page`, `pageSize`. Slot hỗ trợ `date` hoặc cặp `fromDate`/`toDate` tối đa 30 ngày, `roomId`, `includeUnavailable`, phân trang. Mặc định chỉ trả slot còn chỗ và chưa bắt đầu; ngày không có slot trả 200 với `items: []`. Bác sĩ không khả dụng trả 404; bộ lọc sai trả 400. DTO công khai không chứa email cá nhân, tài khoản Identity hoặc thông tin bệnh nhân. `POST /appointments`, lịch cá nhân và queue tiếp tục yêu cầu xác thực/quyền tương ứng.
 
 Ví dụ **minh họa**, không phải dữ liệu thật:
 
@@ -106,7 +112,7 @@ Lịch định kỳ dùng `DayOfWeek`, `StartTime`, `EndTime`; không có ngày 
 
 ### TimeSlot
 
-`GET /api/time-slots` và `/{id}` dành cho Admin/Receptionist; `GET /me` dành riêng cho Doctor và lấy DoctorId từ JWT. Admin được `POST /preview`, `POST /generate`, `PUT /{id}/capacity`, `POST /{id}/open|close`. `GET /options` cung cấp bộ lọc và lịch làm việc đang hoạt động cho Admin/Receptionist. Patient/anonymous không được truy cập module quản trị. Không có DELETE. Patient dùng route discovery `GET /doctors/{id}/slots` riêng.
+`GET /api/time-slots` và `/{id}` dành cho Admin/Receptionist; `GET /me` dành riêng cho Doctor và lấy DoctorId từ JWT. Admin được `POST /preview`, `POST /generate`, `PUT /{id}/capacity`, `POST /{id}/open|close`. `GET /options` cung cấp bộ lọc và lịch làm việc đang hoạt động cho Admin/Receptionist. Patient/anonymous không được truy cập module quản trị. Không có DELETE. Guest và Patient dùng route discovery công khai `GET /doctors/{id}/slots` riêng.
 
 Request generation gồm `doctorScheduleId`, `from`, `to`, `durationMinutes`, `capacity`. Preview trả số slot mới, đã tồn tại, xung đột, đã qua, phần phút lẻ và tổng sức chứa mới. Generation trả số đã tạo/bỏ qua, kiểm tra lại trong transaction. List lọc Doctor/Department/Room/ngày/trạng thái/số chỗ, phân trang 10/20/50. API trả 200/204 khi thành công, 400/401/403/404/409 tương ứng lỗi dữ liệu, xác thực, quyền, tài nguyên hoặc xung đột. MVC giữ JWT phía server và dùng POST antiforgery.
 

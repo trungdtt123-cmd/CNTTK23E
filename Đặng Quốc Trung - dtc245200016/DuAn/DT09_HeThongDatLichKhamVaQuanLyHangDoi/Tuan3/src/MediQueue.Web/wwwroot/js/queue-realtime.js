@@ -134,6 +134,7 @@
             if (!signal || signal.doctorId?.toLowerCase() !== doctorId.toLowerCase() ||
                 signal.serviceDate !== serviceDate ||
                 (isAppointment && signal.appointmentId?.toLowerCase() !== appointmentId.toLowerCase())) return;
+            document.dispatchEvent(new Event('mediqueue:queue-changed'));
             const version = Number(signal.queueVersion || 0);
             if (version <= Number(region.dataset.queueVersion || '0')) return;
             if (isAppointment && region.dataset.appointmentStatus === 'PendingNumber') issuanceSignalSeen = true;
@@ -143,7 +144,10 @@
         }
         if (message.type === 1 && message.target === 'AppointmentCancelled' && isAppointment &&
             message.arguments?.[0]?.appointmentId?.toLowerCase() === appointmentId.toLowerCase())
+        {
+            document.dispatchEvent(new Event('mediqueue:queue-changed'));
             scheduleRefresh();
+        }
     }
     function connect() {
         if (stopped) return;

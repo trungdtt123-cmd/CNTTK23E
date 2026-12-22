@@ -91,20 +91,30 @@ public sealed class TicketIssuanceProcessor(
             db.DailyQueues.Add(queue);
             logger.LogInformation("Daily queue created for doctor {DoctorId} on {ServiceDate}", doctorId, date);
         }
+
         int number;
-        try { number = queue.IssueNextNumber(); }
+        try
+        {
+            number = queue.IssueNextNumber();
+        }
         catch (OverflowException)
         {
             throw new TicketIssuancePermanentException("Daily queue number exceeded Int32 range.");
         }
+
         var ticket = new QueueTicket(Guid.NewGuid(), queue.Id, doctorId, date,
             appointment.Id, number, now);
         db.QueueTickets.Add(ticket);
-        try { appointment.MarkWaiting(now); }
+
+        try
+        {
+            appointment.MarkWaiting(now);
+        }
         catch (DomainRuleException)
         {
             throw new TicketIssuancePermanentException("Appointment could not transition to Waiting.");
         }
+
         Guid eventId = Guid.NewGuid();
         db.OutboxMessages.Add(new OutboxMessage(eventId, "QueueChanged",
             JsonSerializer.Serialize(new QueueChangedEvent(eventId, appointment.Id, doctorId,
@@ -114,10 +124,13 @@ public sealed class TicketIssuanceProcessor(
             JsonSerializer.Serialize(new { DoctorId = doctorId, ServiceDate = date, QueueNumber = number })));
         db.InboxMessages.Add(new InboxMessage(message.MessageId,
             TicketIssuanceMessageParser.ConsumerName, now, "Issued"));
+
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
         logger.LogInformation("Queue ticket {TicketId} issued for appointment {AppointmentId}, doctor {DoctorId}, date {ServiceDate}, number {QueueNumber}, message {MessageId}",
             ticket.Id, appointment.Id, doctorId, date, number, message.MessageId);
+
         return new(TicketIssuanceOutcome.Issued, appointment.Id, number);
     }
 

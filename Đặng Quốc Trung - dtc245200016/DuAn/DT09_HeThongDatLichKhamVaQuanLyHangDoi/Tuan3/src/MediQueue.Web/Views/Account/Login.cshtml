@@ -6,7 +6,7 @@
 <div class="auth-heading">
     <span class="eyebrow">Không gian chăm sóc của bạn</span>
     <h2>Chào mừng bạn trở lại</h2>
-    <p>Đăng nhập để tiếp tục với hồ sơ và các tiện ích phù hợp với vai trò của bạn.</p>
+    <p>@(Model.ReturnUrl is null ? "Đăng nhập để tiếp tục với hồ sơ và các tiện ích phù hợp với vai trò của bạn." : "Vui lòng đăng nhập bằng tài khoản bệnh nhân để tiếp tục khung giờ đã chọn.")</p>
 </div>
 <form asp-action="Login" method="post" class="app-form" data-secure-form novalidate>
     @Html.AntiForgeryToken()
@@ -38,8 +38,9 @@
 </form>
 <div class="auth-alternate">
     <span>Chưa có tài khoản bệnh nhân?</span>
-    <a asp-action="Register">Tạo tài khoản mới</a>
+    <a asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Tạo tài khoản mới</a>
 </div>
+<div class="auth-alternate"><a asp-controller="FindDoctors" asp-action="Index">Tiếp tục tìm bác sĩ</a></div>
 <div class="privacy-callout">
     <svg aria-hidden="true"><use href="/images/icons.svg#shield"></use></svg>
     <p><strong>Thông tin đăng nhập được bảo vệ an toàn.</strong><br />Phiên làm việc của bạn được quản lý và bảo vệ trên máy chủ.</p>

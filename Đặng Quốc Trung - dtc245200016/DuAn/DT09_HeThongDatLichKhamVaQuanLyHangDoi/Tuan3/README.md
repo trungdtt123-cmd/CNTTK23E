@@ -29,6 +29,8 @@ Prompt 04.11 bổ sung Notification Service consume hai event RabbitMQ và Signa
 
 Prompt 04.12 hoàn thiện luồng Patient: tổng quan lấy số liệu thật từ Appointment Query, chọn bác sĩ/slot có vị trí phòng, xác nhận đặt lịch chống gửi lặp, danh sách lịch thân thiện trên điện thoại và chi tiết hàng đợi. Trang `PendingNumber` hiển thị trạng thái chờ theo dữ liệu thật; SignalR tải snapshot mới để tự hiện số, lượt khám và tình trạng tiếp nhận. Xem [hướng dẫn trải nghiệm Patient](docs/patient-experience.md). Nghiệm thu browser và SQL end-to-end cần thực hiện trên môi trường demo được phép.
 
+Prompt 04.13 hoàn thiện dashboard và trang hàng đợi của Doctor, Receptionist và Admin bằng dữ liệu theo đúng ngày/phạm vi, cải thiện tra cứu lịch và giao diện điện thoại. Các command chuyên môn giữ nguyên quyền và điều kiện Backend. Xem [không gian nhân viên](docs/staff-workspace.md); browser và SQL/broker end-to-end vẫn cần nghiệm thu riêng.
+
 ## Công nghệ và kiến trúc
 
 | Thành phần | Công nghệ |
@@ -86,9 +88,11 @@ Web mặc định gọi API tại `https://localhost:7101/`; cấu hình nằm t
 ```powershell
 dotnet restore .\MediQueue.slnx
 dotnet build .\MediQueue.slnx --no-restore
-dotnet run --project .\src\MediQueue.Appointment.Api --launch-profile https
-dotnet run --project .\src\MediQueue.Web --launch-profile https
+dotnet run --project .\src\MediQueue.Appointment.Api --launch-profile https --no-build
+dotnet run --project .\src\MediQueue.Web --launch-profile https --no-build
 ```
+
+Build toàn Solution trước khi khởi chạy các dịch vụ. Nếu gặp `MSB3021`/`MSB3027`, kiểm tra tiến trình MediQueue đang dùng `bin/Debug`; dừng đúng dịch vụ tương ứng bằng `Ctrl+C` trong terminal của nó rồi build lại. Chỉ chạy một Appointment API trên cổng 7101. `--no-build` dùng binary đã build và tránh build lại khi khởi động terminal.
 
 Các địa chỉ mặc định:
 
@@ -115,6 +119,10 @@ Baseline kiểm tra Prompt 04.1 ngày 19/12/2026: restore thành công; build th
 
 ## Tài liệu chính
 
+Prompt 04.13.2 bổ sung Dashboard Receptionist/Admin theo ngày khám, danh sách cần tiếp nhận, lịch hẹn có bộ lọc, tổng hợp bác sĩ và biểu đồ trạng thái Admin. API chỉ đọc, không có Migration. Xem [không gian nhân viên](docs/staff-workspace.md), [API](docs/api.md) và [tiến độ](docs/progress.md).
+
+Prompt 04.13.1 bổ sung Dashboard nhiều lịch cho Patient, danh sách tiếp nhận Receptionist, chỉ số Admin tách theo ngày và badge vận hành có scope theo Role. Badge chỉ là read model; hết hạn nhắc lịch không tự thay đổi trạng thái nghiệp vụ. Xem [trải nghiệm Patient](docs/patient-experience.md), [không gian nhân viên](docs/staff-workspace.md), [quy tắc nghiệp vụ](docs/business-rules.md) và [realtime](docs/realtime-notifications.md).
+
 - [Đối chiếu Đề tài 09](docs/topic09-requirements-traceability.md)
 - [Kế hoạch Tuần 3](docs/week03-plan.md)
 - [Báo cáo nghiệm thu Tuần 2](docs/week02-acceptance-report.md)
@@ -128,3 +136,6 @@ Baseline kiểm tra Prompt 04.1 ngày 19/12/2026: restore thành công; build th
 ## Quy định nộp
 
 Dự án được phát triển trong chín thư mục `Tuan1`–`Tuan9`. Mỗi tuần có một Pull Request và có thể có nhiều commit. Pull Request Tuần 3 dự kiến: `DuAn-Tuan3 - dtc245200016 - Đặng Quốc Trung`.
+## Website công khai và tiếp tục đặt lịch (Prompt 04.13.4)
+
+Khách truy cập `/` và `/find-doctors` không cần đăng nhập. Trang chủ lấy chuyên khoa, phòng khám và bác sĩ đang hoạt động từ API discovery; `/find-doctors/{id}/slots` cho xem khung giờ còn mở. Nút đặt lịch dẫn tới GET xác nhận được bảo vệ bởi Role `Patient`. Sau đăng nhập hoặc đăng ký Patient, chỉ ReturnUrl nội bộ đúng mẫu xác nhận slot được giữ lại; hệ thống tải lại preview và chỉ đặt lịch khi bệnh nhân chủ động gửi form. Nhân viên về workspace của mình. Đăng xuất trở về trang chủ; không có Guest Role, Migration hoặc thay đổi thuật toán cấp số. Xem [API](docs/api.md), [quy tắc nghiệp vụ](docs/business-rules.md) và [tiến độ](docs/progress.md).

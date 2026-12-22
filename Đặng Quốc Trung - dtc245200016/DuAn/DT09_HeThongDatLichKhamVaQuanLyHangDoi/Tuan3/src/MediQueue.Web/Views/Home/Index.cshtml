@@ -1,41 +1,58 @@
-@{ ViewData["Title"] = "Chăm sóc đúng nhịp"; }
-<section class="hero">
+@model MediQueue.Web.Models.ViewModels.Discovery.PublicHomeViewModel
+@{ ViewData["Title"] = "Đặt lịch khám chủ động"; }
+<section class="hero public-hero">
     <div class="container app-container hero__grid">
         <div class="hero__content">
-            <span class="eyebrow">Nền tảng y tế số an toàn</span>
-            <h1>Chăm sóc sức khỏe,<br /><span>đúng lúc bạn cần.</span></h1>
-            <p>MediQueue mang đến một điểm truy cập thống nhất để quản lý tài khoản và sẵn sàng kết nối hành trình đặt lịch, tiếp nhận và theo dõi hàng đợi.</p>
+            <span class="eyebrow">MediQueue · Đặt lịch khám</span>
+            <h1>Đặt lịch khám dễ dàng,<br /><span>chủ động thời gian.</span></h1>
+            <p>Tìm bác sĩ, xem khung giờ còn mở và chọn lịch phù hợp. Bạn chỉ cần đăng nhập khi xác nhận đặt lịch.</p>
             <div class="hero__actions">
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <a class="btn btn-primary btn-lg" asp-controller="Account" asp-action="Profile">Mở hồ sơ của tôi</a>
-                }
-                else
-                {
-                    <a class="btn btn-primary btn-lg" asp-controller="Account" asp-action="Login">Đăng nhập an toàn</a>
-                    <a class="btn btn-secondary btn-lg" asp-controller="Account" asp-action="Register">Tạo tài khoản bệnh nhân</a>
-                }
-            </div>
-            <div class="hero__proof">
-                <div><svg aria-hidden="true"><use href="/images/icons.svg#shield"></use></svg><span><strong>Đăng nhập an toàn</strong><small>Phiên làm việc được bảo vệ</small></span></div>
-                <div><svg aria-hidden="true"><use href="/images/icons.svg#users"></use></svg><span><strong>4 vai trò</strong><small>Một cổng đăng nhập thống nhất</small></span></div>
+                <a class="btn btn-primary btn-lg" asp-controller="FindDoctors" asp-action="Index">Tìm bác sĩ</a>
+                <a class="btn btn-secondary btn-lg" href="#departments">Xem chuyên khoa</a>
             </div>
         </div>
-        <div class="hero__visual" aria-hidden="true">
-            <div class="health-orbit health-orbit--one"></div><div class="health-orbit health-orbit--two"></div>
-            <div class="hero-card hero-card--main"><span class="hero-card__icon"><svg><use href="/images/icons.svg#heart-pulse"></use></svg></span><small>Trạng thái hệ thống</small><strong>Sẵn sàng đồng hành</strong><div class="vital-line"><span></span></div></div>
-            <div class="hero-card hero-card--floating"><span class="status-dot"></span><div><strong>Hồ sơ được bảo vệ</strong><small>An tâm trong mỗi lần sử dụng</small></div></div>
-            <img src="~/images/healthcare-hero.svg" alt="" width="560" height="470" />
-        </div>
+        <div class="hero__visual" aria-hidden="true"><img src="~/images/healthcare-hero.svg" alt="" width="560" height="470" /></div>
     </div>
 </section>
-<section class="feature-section" aria-labelledby="feature-title">
-    <div class="container app-container">
-        <div class="section-heading"><span class="eyebrow">Nền tảng tin cậy</span><h2 id="feature-title">Đơn giản ở bên ngoài.<br />Chặt chẽ ở bên trong.</h2></div>
-        <div class="feature-grid">
-            <article><span class="feature-icon"><svg aria-hidden="true"><use href="/images/icons.svg#user-check"></use></svg></span><h3>Một danh tính thống nhất</h3><p>Bệnh nhân, Bác sĩ, Lễ tân và Quản trị viên dùng chung một điểm đăng nhập, giao diện thích ứng theo quyền.</p></article>
-            <article><span class="feature-icon feature-icon--teal"><svg aria-hidden="true"><use href="/images/icons.svg#shield"></use></svg></span><h3>Bảo vệ nhiều lớp</h3><p>Thông tin tài khoản và các thao tác quan trọng được kiểm tra cẩn thận ở mọi bước.</p></article>
-            <article><span class="feature-icon feature-icon--amber"><svg aria-hidden="true"><use href="/images/icons.svg#sparkle"></use></svg></span><h3>Trải nghiệm rõ ràng</h3><p>Tương tác có phản hồi, thông báo dễ hiểu và thiết kế đáp ứng từ điện thoại nhỏ đến màn hình lớn.</p></article>
+<section class="container app-container public-section" aria-labelledby="doctor-search-title">
+    <div class="section-heading"><span class="eyebrow">Tra cứu lịch khám</span><h2 id="doctor-search-title">Bắt đầu với bác sĩ phù hợp</h2></div>
+    <form asp-controller="FindDoctors" asp-action="Index" method="get" class="discovery-filters discovery-panel" role="search">
+        <label>Tên bác sĩ<input name="keyword" maxlength="100" placeholder="Nhập tên bác sĩ" /></label>
+        <label>Chuyên khoa<select name="departmentId"><option value="">Tất cả chuyên khoa</option>@foreach (var item in Model.Discovery?.Departments ?? []) { <option value="@item.Id">@item.Name</option> }</select></label>
+        <label>Phòng khám<select name="roomId"><option value="">Tất cả phòng khám</option>@foreach (var item in Model.Discovery?.Rooms ?? []) { <option value="@item.Id">@item.Name</option> }</select></label>
+        <label>Ngày khám<input type="date" name="date" /></label>
+        <button class="btn btn-primary" type="submit">Tìm lịch khám</button>
+    </form>
+    @if (Model.DiscoveryUnavailable) { <p role="status">Chưa tải được danh sách bác sĩ và chuyên khoa. Vui lòng thử lại sau.</p> }
+</section>
+<section id="departments" class="container app-container public-section" aria-labelledby="departments-title">
+    <div class="section-heading"><span class="eyebrow">Chuyên khoa</span><h2 id="departments-title">Chọn lĩnh vực chăm sóc</h2></div>
+    @if (Model.Discovery?.Departments.Count > 0)
+    {
+        <div class="public-tile-grid">
+        @foreach (var department in Model.Discovery.Departments)
+        {
+            <a class="public-tile" asp-controller="FindDoctors" asp-action="Index" asp-route-departmentId="@department.Id"><span class="feature-icon" aria-hidden="true"><svg><use href="/images/icons.svg#heart-pulse"></use></svg></span><strong>@department.Name</strong><span>Xem bác sĩ</span></a>
+        }
         </div>
-    </div>
+    }
+    else if (!Model.DiscoveryUnavailable) { <p>Hiện chưa có chuyên khoa đang hoạt động.</p> }
+</section>
+<section class="container app-container public-section" aria-labelledby="doctors-title">
+    <div class="section-heading"><span class="eyebrow">Bác sĩ</span><h2 id="doctors-title">Khám phá lịch khám hiện có</h2></div>
+    @if (Model.Discovery?.Items.Count > 0)
+    {
+        <div class="doctor-card-grid">
+        @foreach (var doctor in Model.Discovery.Items)
+        {
+            <article class="doctor-card"><span class="doctor-avatar" aria-hidden="true">@doctor.DisplayName.Trim()[..1].ToUpperInvariant()</span><h3>@doctor.DisplayName</h3><p class="doctor-specialty">@doctor.DepartmentName</p><p>@(doctor.HasAvailability ? "Có khung giờ còn mở" : "Chưa có khung giờ còn mở")</p><a class="btn btn-secondary" asp-controller="FindDoctors" asp-action="Slots" asp-route-id="@doctor.DoctorId">Xem lịch khám</a></article>
+        }
+        </div>
+    }
+    else if (!Model.DiscoveryUnavailable) { <p>Hiện chưa có bác sĩ phù hợp để giới thiệu.</p> }
+    <a class="btn btn-ghost public-more" asp-controller="FindDoctors" asp-action="Index">Xem tất cả bác sĩ</a>
+</section>
+<section id="booking-guide" class="container app-container public-section" aria-labelledby="booking-guide-title">
+    <div class="section-heading"><span class="eyebrow">Hướng dẫn</span><h2 id="booking-guide-title">Đặt lịch trong ba bước</h2></div>
+    <ol class="public-steps"><li><strong>Tìm bác sĩ phù hợp</strong><span>Tra cứu theo tên, chuyên khoa hoặc phòng khám.</span></li><li><strong>Chọn ngày và khung giờ</strong><span>Xem số chỗ còn lại trước khi tiếp tục.</span></li><li><strong>Đăng nhập và xác nhận</strong><span>Kiểm tra lại lịch, rồi chủ động xác nhận đặt khám.</span></li></ol>
 </section>

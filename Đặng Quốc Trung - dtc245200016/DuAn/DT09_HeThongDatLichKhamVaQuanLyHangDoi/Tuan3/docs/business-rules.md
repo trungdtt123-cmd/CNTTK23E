@@ -1,8 +1,14 @@
 # Quy tắc nghiệp vụ
 
+## Badge vận hành và thời hạn nhắc lịch (04.13.1)
+
+- Badge là số lịch/công việc cần chú ý, không phải số thông báo chưa đọc; click menu không làm giảm số. Patient tính PendingNumber/Waiting chưa check-in chỉ đến **trước** `TimeSlot.EndAtUtc`; Waiting đã check-in và Serving vẫn được tính cho đến khi trạng thái nghiệp vụ đổi. Completed/Cancelled/NoShow không được tính. Mốc đúng `EndAtUtc` đã hết hạn nhắc.
+- Hết hạn nhắc lịch chỉ thay đổi read model/badge; không tự Cancelled/NoShow, không hoàn trả sức chứa và không tái sử dụng QueueNumber. Quyền hủy vẫn dựa trên `StartAtUtc`; check-in vẫn dựa trên đúng ngày và Waiting có ticket; Doctor call-next vẫn dựa trên check-in, giờ bắt đầu slot và không có Serving.
+- Receptionist badge tiếp nhận dùng lịch Waiting có ticket Waiting, chưa check-in, đúng ngày Việt Nam, kể cả khi slot đã qua giờ nếu backend còn cho phép. Doctor badge gọi lượt chỉ gồm Waiting đã check-in, slot đã đến giờ, đúng Doctor/ngày; Admin chỉ thấy tổng hợp theo ngày. Tất cả ranh giới so sánh trên instant UTC lấy từ TimeProvider của API, ngày nghiệp vụ theo Việt Nam.
+
 ## Tra cứu bác sĩ và khung giờ còn chỗ (04.4)
 
-- Chỉ Patient đã đăng nhập được dùng hai route discovery `/doctors` và `/doctors/{id}/slots`; các API quản trị `/api/doctors` và `/api/time-slots` giữ nguyên quyền cũ. DTO chỉ chứa tên hiển thị, chuyên khoa, phòng và số chỗ, không chứa dữ liệu Identity hoặc bệnh nhân.
+- Guest và Patient được dùng hai route discovery chỉ đọc `/doctors` và `/doctors/{id}/slots`; các API quản trị `/api/doctors` và `/api/time-slots` giữ nguyên quyền cũ. DTO chỉ chứa tên hiển thị, chuyên khoa, phòng và số chỗ, không chứa dữ liệu Identity hoặc bệnh nhân. Chọn slot trước đăng nhập không giữ chỗ, không tạo Appointment/Outbox; chỉ Patient xác nhận POST mới đặt lịch theo kiểm tra capacity hiện có. Slot có thể hết chỗ trong lúc đăng nhập; GET xác nhận phải tải lại preview và hướng dẫn chọn lại.
 - Bác sĩ hiển thị khi hồ sơ, tài khoản và chuyên khoa đều hoạt động. Bộ lọc phòng dựa trên lịch làm việc hoặc slot thực tế; bác sĩ không có phòng cố định trong schema.
 - Slot còn chỗ khi bác sĩ, tài khoản, chuyên khoa, phòng, lịch nguồn và slot đều hoạt động; slot chưa bắt đầu, gắn đúng bác sĩ/phòng theo lịch, `BookedCount` hợp lệ và nhỏ hơn `Capacity`. Số chỗ còn lại lấy từ `Capacity - BookedCount`, không từ QueueNumber. Dữ liệu vượt sức chứa được đánh dấu lỗi invariant, không hiển thị như còn chỗ.
 - Discovery chỉ đọc dữ liệu tại thời điểm truy vấn, không giữ chỗ hoặc tạo Appointment. Giai đoạn đặt lịch phải kiểm tra lại trong transaction.

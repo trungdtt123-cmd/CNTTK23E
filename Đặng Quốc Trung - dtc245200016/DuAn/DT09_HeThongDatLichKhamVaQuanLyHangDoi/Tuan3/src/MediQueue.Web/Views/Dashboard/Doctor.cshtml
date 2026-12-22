@@ -6,21 +6,35 @@
     string displayName = string.IsNullOrWhiteSpace(data.DisplayName) ? Model.Dashboard.Account.DisplayName : data.DisplayName;
     IReadOnlyList<QuickActionViewModel> actions = new[]
     {
+        new QuickActionViewModel("Hàng đợi hôm nay", "Gọi và theo dõi lượt khám", "hospital", "Queues", "Index"),
+        new QuickActionViewModel("Lịch làm việc", "Xem lịch được phân công", "hospital", "DoctorSchedules", "Me"),
         new QuickActionViewModel("Hồ sơ chuyên môn", "Xem chuyên khoa được phân công", "stethoscope", "Doctors", "Profile"),
         new QuickActionViewModel("Hồ sơ cá nhân", "Kiểm tra thông tin liên hệ", "user", "Account", "Profile"),
-        new QuickActionViewModel("Đổi mật khẩu", "Bảo vệ tài khoản của bạn", "lock", "Account", "ChangePassword"),
-        new QuickActionViewModel("Trang chủ", "Quay lại trang giới thiệu", "home", "Home", "Index")
+        new QuickActionViewModel("Đổi mật khẩu", "Bảo vệ tài khoản của bạn", "lock", "Account", "ChangePassword")
     };
 }
 <div class="dashboard-page">
-    <header class="dashboard-page-heading"><div><span class="eyebrow">Không gian bác sĩ</span><h1>Xin chào, @displayName</h1><p>Thông tin chuyên môn và tài khoản của bạn trong MediQueue.</p></div>@if (Model.Dashboard.Account.IsActive) { <span class="dashboard-status-chip">Tài khoản đang hoạt động</span> }</header>
-    <section class="welcome-banner" aria-labelledby="welcome-title"><div class="welcome-banner__content"><span class="welcome-banner__eyebrow">Không gian MediQueue</span><h2 id="welcome-title">Đồng hành cùng quy trình khám rõ ràng và tập trung.</h2><p>Hồ sơ chuyên môn và thông tin tài khoản được tập trung trong một không gian làm việc riêng tư.</p></div><span class="welcome-banner__mark" aria-hidden="true"><svg><use href="/images/icons.svg#stethoscope"></use></svg></span></section>
+    <header class="dashboard-page-heading"><div><span class="eyebrow">Không gian bác sĩ</span><h1>Xin chào, @displayName</h1><p>Hàng đợi ngày @Model.ServiceDate.ToString("dd/MM/yyyy") · @data.DepartmentName</p></div><a asp-controller="Queues" asp-action="Index" class="btn btn-primary">Mở hàng đợi</a></header>
     @if (!data.HasProfile)
     {
         <partial name="_DashboardState" model='new DashboardStateViewModel("Chưa có hồ sơ bác sĩ liên kết", "Tài khoản đã đăng nhập an toàn nhưng chưa được liên kết với hồ sơ bác sĩ. Vui lòng liên hệ quản trị viên.", "stethoscope", "neutral")' />
     }
     else
     {
+        @if (Model.QueueUnavailable) { <div class="alert alert-warning" role="alert">Chưa tải được hàng đợi hôm nay. <a asp-controller="Queues" asp-action="Index">Thử lại</a>.</div> }
+        @if (Model.AppointmentsUnavailable) { <div class="alert alert-warning" role="alert">Chưa tải được tổng lịch hẹn hôm nay. <a asp-controller="Appointments" asp-action="Index">Mở danh sách lịch</a>.</div> }
+        <p class="text-muted">Tổng lịch hẹn ngày @Model.ServiceDate.ToString("dd/MM/yyyy"): <strong>@(Model.TodayAppointments?.ToString() ?? "—")</strong>. Số này gồm cả lịch chưa cấp số và lịch đã kết thúc.</p>
+        @if (Model.Queue is { } queue)
+        {
+            var serving = queue.Tickets.SingleOrDefault(ticket => ticket.Status == "Serving");
+            <section class="stats-grid stats-grid--four" aria-label="Hàng đợi của bác sĩ hôm nay">
+                <div class="stat-card"><div><span class="stat-card__label">Đang chờ</span><strong>@queue.WaitingCount</strong><small>Gồm cả lượt chưa tiếp nhận</small></div></div>
+                <div class="stat-card"><div><span class="stat-card__label">Đã tiếp nhận, đang chờ</span><strong>@queue.CheckedInCount</strong><small>Tập con của lượt đang chờ</small></div></div>
+                <div class="stat-card"><div><span class="stat-card__label">Đang khám</span><strong>@queue.ServingCount</strong><small>@(queue.CurrentServingNumber?.ToString("D3") ?? "Chưa có lượt")</small></div></div>
+                <div class="stat-card"><div><span class="stat-card__label">Đã hoàn thành</span><strong>@queue.CompletedCount</strong><small>Vắng mặt: @queue.NoShowCount</small></div></div>
+            </section>
+            <section class="dashboard-section mt-4"><div class="section-heading"><div><span class="eyebrow">Lượt đang phục vụ</span><h2>@(serving?.QueueNumber.ToString("D3") ?? "Chưa có bệnh nhân đang khám")</h2></div><a asp-controller="Queues" asp-action="Index" class="btn btn-secondary">Xem và thao tác</a></div>@if (serving is not null) { <p class="mb-0">@serving.PatientName · @serving.RoomName · Hẹn lúc @serving.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</p> } else { <p class="mb-0">Mở hàng đợi để gọi bệnh nhân đã tiếp nhận khi khung giờ đến.</p> }</section>
+        }
         <div class="dashboard-two-column">
             <section class="dashboard-section" aria-labelledby="doctor-profile-title"><div class="section-heading"><div><span class="eyebrow">Hồ sơ chuyên môn</span><h2 id="doctor-profile-title">Thông tin bác sĩ</h2></div></div><div class="profile-summary"><span class="profile-summary__avatar" aria-hidden="true">@displayName[..1].ToUpperInvariant()</span><div><h3>@displayName</h3><p>@(string.IsNullOrWhiteSpace(data.DepartmentName) ? "Chưa cập nhật chuyên khoa" : data.DepartmentName)</p></div></div><dl class="summary-list mt-3"><div class="summary-row"><dt>Mã chuyên khoa</dt><dd>@(data.DepartmentCode ?? "Chưa cập nhật")</dd></div><div class="summary-row"><dt>Trạng thái hồ sơ</dt><dd>@(data.IsActive == true ? "Đang hoạt động" : "Chưa hoạt động")</dd></div></dl></section>
             <section class="dashboard-section" aria-labelledby="doctor-account-title"><div class="section-heading"><div><span class="eyebrow">Tài khoản</span><h2 id="doctor-account-title">Thông tin đăng nhập</h2></div></div><dl class="summary-list"><div class="summary-row"><dt>Email</dt><dd>@Model.Dashboard.Account.Email</dd></div><div class="summary-row"><dt>Số điện thoại</dt><dd>@(Model.Dashboard.Account.PhoneNumber ?? "Chưa cập nhật")</dd></div><div class="summary-row"><dt>Vai trò</dt><dd><span>Bác sĩ</span></dd></div></dl></section>

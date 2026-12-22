@@ -1,10 +1,10 @@
 @model MediQueue.Web.Models.ViewModels.Discovery.DoctorSearchViewModel
 @{
-    Layout = "_DashboardLayout";
+    Layout = "_Layout";
     ViewData["Title"] = "Tìm bác sĩ";
     var data = Model.Results;
 }
-<div class="dashboard-page discovery-page">
+<div class="container app-container dashboard-page discovery-page public-discovery">
     <header class="dashboard-page-heading"><div><span class="eyebrow">Chăm sóc sức khỏe</span><h1>Tìm bác sĩ phù hợp</h1><p>Tra cứu chuyên khoa và lịch khám còn chỗ theo ngày bạn mong muốn.</p></div></header>
     <section class="discovery-panel" aria-label="Bộ lọc bác sĩ">
         <form asp-action="Index" method="get" class="discovery-filters" role="search">

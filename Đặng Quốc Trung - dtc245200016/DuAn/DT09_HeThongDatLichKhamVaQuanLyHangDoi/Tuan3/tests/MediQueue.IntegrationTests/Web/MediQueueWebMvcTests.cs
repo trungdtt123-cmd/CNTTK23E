@@ -23,7 +23,7 @@ public sealed class MediQueueWebMvcTests : IClassFixture<MediQueueWebFactory>
         string html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Chăm sóc sức khỏe", html, StringComparison.Ordinal);
+        Assert.Contains("Đặt lịch khám dễ dàng", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/lib/bootstrap/dist/css/bootstrap.min.css\"", html, StringComparison.Ordinal);
         Assert.Contains("src=\"/lib/bootstrap/dist/js/bootstrap.bundle.min.js\"", html, StringComparison.Ordinal);
         Assert.Contains("MediQueue - Trang chủ", html, StringComparison.Ordinal);

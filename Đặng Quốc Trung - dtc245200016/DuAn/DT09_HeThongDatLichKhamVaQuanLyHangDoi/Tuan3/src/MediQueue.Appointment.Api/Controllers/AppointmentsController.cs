@@ -13,18 +13,22 @@ namespace MediQueue.Appointment.Api.Controllers;
 public sealed class AppointmentsController(IAppointmentBookingService service, IAppointmentManagementService management,
     IQueueCommandService commands) : ControllerBase
 {
+    // Chức năng: Xem trước thông tin đặt lịch của khung giờ.
     [HttpGet("preview/{slotId:guid}"), Authorize(Roles = SystemRoles.Patient)]
     public async Task<IActionResult> Preview(Guid slotId, CancellationToken ct) =>
         Result(await service.PreviewAsync(User, slotId, ct));
 
+    // Chức năng: Lấy danh sách lịch khám theo quyền truy cập.
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] AppointmentQuery query, CancellationToken ct) =>
         Result(await management.ListAsync(User, query, ct));
 
+    // Chức năng: Lấy chi tiết lịch khám.
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct) =>
         Result(await management.GetAsync(User, id, ct));
 
+    // Chức năng: Tiếp nhận bệnh nhân đến khám.
     [HttpPost("{id:guid}/check-in"), Authorize(Roles = SystemRoles.Receptionist)]
     public async Task<IActionResult> CheckIn(Guid id, CancellationToken ct)
     {
@@ -32,6 +36,7 @@ public sealed class AppointmentsController(IAppointmentBookingService service, I
         return Result(result);
     }
 
+    // Chức năng: Hủy lịch khám.
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {
@@ -39,6 +44,7 @@ public sealed class AppointmentsController(IAppointmentBookingService service, I
         return result.Succeeded ? NoContent() : Failure(result.Error!);
     }
 
+    // Chức năng: Đặt lịch khám.
     [HttpPost, Authorize(Roles = SystemRoles.Patient)]
     public async Task<IActionResult> Create([FromBody] CreateAppointmentRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)

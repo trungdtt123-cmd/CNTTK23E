@@ -4,6 +4,15 @@
     ViewData["Title"] = "Tổng quan quản trị";
     AdminDashboardResponse data = Model.Dashboard.Admin!;
     int roleTotal = Math.Max(1, data.AccountsByRole.Sum(item => item.Count));
+    var stateCounts = Model.Operations is { } summary ? new[]
+    {
+        (Label: "Chờ cấp số", Count: summary.PendingNumberToday),
+        (Label: "Đang chờ", Count: summary.WaitingToday),
+        (Label: "Đang khám", Count: summary.ServingToday),
+        (Label: "Hoàn thành", Count: summary.CompletedToday),
+        (Label: "Đã hủy", Count: summary.CancelledToday),
+        (Label: "Vắng mặt", Count: summary.NoShowToday)
+    } : [];
     IReadOnlyList<QuickActionViewModel> actions = new[]
     {
         new QuickActionViewModel("Quản lý người dùng", "Tạo và quản trị tài khoản nhân sự", "users", "Users", "Index"),
@@ -11,27 +20,39 @@
         new QuickActionViewModel("Quản lý bệnh nhân", "Tra cứu thông tin hành chính", "heart", "Patients", "Index"),
         new QuickActionViewModel("Quản lý chuyên khoa", "Tổ chức danh mục chuyên môn", "building", "Departments", "Index"),
         new QuickActionViewModel("Quản lý phòng khám", "Theo dõi không gian phục vụ", "hospital", "Rooms", "Index"),
+        new QuickActionViewModel("Lịch làm việc", "Sắp xếp lịch bác sĩ", "hospital", "DoctorSchedules", "Index"),
+        new QuickActionViewModel("Khung giờ khám", "Quản lý giờ khám", "hospital", "TimeSlots", "Index"),
         new QuickActionViewModel("Hồ sơ cá nhân", "Kiểm tra thông tin tài khoản", "user", "Account", "Profile"),
         new QuickActionViewModel("Đổi mật khẩu", "Cập nhật thông tin bảo mật", "lock", "Account", "ChangePassword"),
-        new QuickActionViewModel("Trang chủ", "Quay lại trang giới thiệu", "home", "Home", "Index")
+        new QuickActionViewModel("Lịch hẹn", "Tra cứu lịch trong ngày", "hospital", "Appointments", "Index"),
+        new QuickActionViewModel("Hàng đợi", "Theo dõi lượt theo bác sĩ", "users", "Queues", "Index")
     };
 }
-<div class="dashboard-page">
+<div class="dashboard-page" data-staff-dashboard="Admin" data-dashboard-date="@Model.ServiceDate.ToString("yyyy-MM-dd")">
     <header class="dashboard-page-heading">
-        <div><span class="eyebrow">Quản trị hệ thống</span><h1>Chào @Model.Dashboard.Account.DisplayName</h1><p>Theo dõi các danh mục nền tảng bằng dữ liệu hiện có của MediQueue.</p></div>
-        <span class="dashboard-status-chip">Tài khoản đang hoạt động</span>
+        <div><span class="eyebrow">Quản trị hệ thống</span><h1>Tổng quan quản trị</h1><p>Hoạt động khám ngày @Model.ServiceDate.ToString("dd/MM/yyyy") · @Model.Dashboard.Account.DisplayName</p></div>
+        <a asp-controller="Appointments" asp-action="Index" asp-route-from="@Model.ServiceDate.ToString("yyyy-MM-dd")" asp-route-to="@Model.ServiceDate.ToString("yyyy-MM-dd")" class="btn btn-outline-primary">Xem lịch hẹn</a>
     </header>
-    <section class="welcome-banner" aria-labelledby="welcome-title">
-        <div class="welcome-banner__content"><span class="welcome-banner__eyebrow">Không gian MediQueue</span><h2 id="welcome-title">Một góc nhìn rõ ràng cho hệ thống chăm sóc sức khỏe.</h2><p>Các số liệu được tổng hợp trực tiếp từ dữ liệu hiện có để hỗ trợ quản trị danh mục và tài khoản.</p></div>
-        <span class="welcome-banner__mark" aria-hidden="true"><svg><use href="/images/icons.svg#shield"></use></svg></span>
+    <form method="get" asp-action="Index" class="staff-date-filter" aria-label="Chọn ngày hoạt động"><label for="admin-date">Ngày khám</label><input id="admin-date" name="date" type="date" class="form-control" value="@Model.ServiceDate.ToString("yyyy-MM-dd")" /><button type="submit" class="btn btn-primary">Xem ngày</button><a asp-action="Index" class="btn btn-outline-primary">Hôm nay</a></form>
+    <span class="staff-live-status" data-staff-live-status aria-live="polite">Đang kết nối…</span>
+    <div data-dashboard-live="content">
+    @if (Model.AppointmentsUnavailable) { <div class="alert alert-warning" role="alert">Chưa tải được số lịch hẹn hôm nay. <a asp-controller="Appointments" asp-action="Index">Mở danh sách lịch</a>.</div> }
+    <section class="stats-grid stats-grid--four" aria-label="Lịch hẹn hôm nay"><div class="stat-card"><div><span class="stat-card__label">Lịch hẹn ngày @Model.ServiceDate.ToString("dd/MM/yyyy")</span><strong>@(Model.TodayAppointments?.ToString() ?? "—")</strong><small>Tất cả trạng thái trong ngày</small></div></div><div class="stat-card"><div><span class="stat-card__label">Đang chờ khám</span><strong>@(Model.WaitingToday?.ToString() ?? "—")</strong><small>Gồm cả lượt chưa tiếp nhận</small></div></div><div class="stat-card"><div><span class="stat-card__label">Đang phục vụ</span><strong>@(Model.ServingToday?.ToString() ?? "—")</strong><small>Lượt trong ngày</small></div></div><div class="stat-card"><div><span class="stat-card__label">Đã hoàn thành</span><strong>@(Model.CompletedToday?.ToString() ?? "—")</strong><small>Lượt trong ngày</small></div></div></section>
+    <section class="stats-grid stats-grid--four mt-3" aria-label="Trạng thái bổ sung hôm nay"><div class="stat-card"><div><span class="stat-card__label">Đang cấp số</span><strong>@(Model.Operations?.PendingNumberToday.ToString() ?? "—")</strong><small>Lịch hôm nay</small></div></div><div class="stat-card"><div><span class="stat-card__label">Đã tiếp nhận, đang chờ</span><strong>@(Model.Operations?.CheckedInWaitingToday.ToString() ?? "—")</strong><small>Thuộc nhóm đang chờ</small></div></div><div class="stat-card"><div><span class="stat-card__label">Đã hủy</span><strong>@(Model.Operations?.CancelledToday.ToString() ?? "—")</strong><small>Lịch hôm nay</small></div></div><div class="stat-card"><div><span class="stat-card__label">Vắng mặt</span><strong>@(Model.Operations?.NoShowToday.ToString() ?? "—")</strong><small>Lịch hôm nay</small></div></div></section>
+    <section class="dashboard-section mt-4" aria-labelledby="admin-states-title"><div class="section-heading"><div><span class="eyebrow">Ngày khám @Model.ServiceDate.ToString("dd/MM/yyyy")</span><h2 id="admin-states-title">Phân bố trạng thái lịch hẹn</h2></div></div>
+        @if (Model.Operations is null) { <p class="text-warning mb-0">Chưa thể tải dữ liệu phân bố trạng thái.</p> }
+        else if (Model.Operations.TotalToday == 0) { <p class="text-muted mb-0">Chưa có lịch hẹn trong ngày này.</p> }
+        else if (stateCounts.Sum(item => item.Count) != Model.Operations.TotalToday) { <p class="text-warning mb-0">Số liệu trạng thái chưa đồng nhất. Vui lòng tải lại.</p> }
+        else { <div class="staff-state-chart" role="list">@foreach (var state in stateCounts) { int percent = (int)Math.Round(state.Count * 100d / Model.Operations.TotalToday); <div class="staff-state-chart__row" role="listitem"><span>@state.Label</span><div class="staff-state-chart__track" aria-hidden="true"><span style="width:@percent%"></span></div><strong>@state.Count</strong><small>@percent%</small></div> }</div> }
     </section>
-    <section class="stats-grid stats-grid--four" aria-label="Thống kê hệ thống">
-        <partial name="_StatisticCard" model='new StatisticCardViewModel("Tổng tài khoản", data.Accounts.Total.ToString("N0"), $"{data.Accounts.Active:N0} đang hoạt động", "users")' />
-        <partial name="_StatisticCard" model='new StatisticCardViewModel("Tài khoản hoạt động", data.Accounts.Active.ToString("N0"), $"{data.Accounts.Inactive:N0} chưa hoạt động", "user-check", "success")' />
-        <partial name="_StatisticCard" model='new StatisticCardViewModel("Bác sĩ", data.Doctors.Total.ToString("N0"), $"{data.Doctors.Active:N0} đang hoạt động", "stethoscope", "primary")' />
-        <partial name="_StatisticCard" model='new StatisticCardViewModel("Bệnh nhân", data.Patients.Total.ToString("N0"), $"{data.Patients.Active:N0} đang hoạt động", "heart", "secondary")' />
-        <partial name="_StatisticCard" model='new StatisticCardViewModel("Chuyên khoa", data.Departments.Total.ToString("N0"), $"{data.Departments.Active:N0} đang hoạt động", "building", "purple")' />
-        <partial name="_StatisticCard" model='new StatisticCardViewModel("Phòng khám", data.Rooms.Total.ToString("N0"), $"{data.Rooms.Active:N0} đang hoạt động", "hospital", "warning")' />
+    <section class="dashboard-section mt-4" aria-labelledby="admin-doctors-title"><div class="section-heading"><div><span class="eyebrow">Hoạt động theo ngày khám</span><h2 id="admin-doctors-title">Tổng hợp theo bác sĩ</h2></div><a asp-controller="Queues" asp-action="Index" asp-route-date="@Model.ServiceDate.ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-primary">Tra cứu hàng đợi</a></div>@if (Model.ActivityUnavailable) { <p class="text-warning mb-0">Chưa thể tải hoạt động theo bác sĩ.</p> } else if (Model.DoctorActivity?.Items.Count > 0) { <partial name="_DoctorActivity" model="Model.DoctorActivity" /> } else { <p class="text-muted mb-0">Chưa có bác sĩ có lịch hẹn trong ngày này.</p> }</section>
+    <h2 class="h5 mt-4">Tài nguyên toàn hệ thống</h2>
+    <section class="staff-resource-grid" aria-label="Tài nguyên toàn hệ thống">
+        <a asp-controller="Users" asp-action="Index" class="staff-resource-link"><partial name="_StatisticCard" model='new StatisticCardViewModel("Tài khoản", data.Accounts.Total.ToString("N0"), $"{data.Accounts.Active:N0} đang hoạt động", "users")' /></a>
+        <a asp-controller="Doctors" asp-action="Index" class="staff-resource-link"><partial name="_StatisticCard" model='new StatisticCardViewModel("Bác sĩ", data.Doctors.Total.ToString("N0"), $"{data.Doctors.Active:N0} đang hoạt động", "stethoscope", "primary")' /></a>
+        <a asp-controller="Patients" asp-action="Index" class="staff-resource-link"><partial name="_StatisticCard" model='new StatisticCardViewModel("Bệnh nhân", data.Patients.Total.ToString("N0"), $"{data.Patients.Active:N0} đang hoạt động", "heart", "secondary")' /></a>
+        <a asp-controller="Departments" asp-action="Index" class="staff-resource-link"><partial name="_StatisticCard" model='new StatisticCardViewModel("Chuyên khoa", data.Departments.Total.ToString("N0"), $"{data.Departments.Active:N0} đang hoạt động", "building", "purple")' /></a>
+        <a asp-controller="Rooms" asp-action="Index" class="staff-resource-link"><partial name="_StatisticCard" model='new StatisticCardViewModel("Phòng khám", data.Rooms.Total.ToString("N0"), $"{data.Rooms.Active:N0} đang hoạt động", "hospital", "warning")' /></a>
     </section>
     <div class="dashboard-two-column">
         <section class="dashboard-section" aria-labelledby="account-overview-title">
@@ -61,4 +82,5 @@
         </section>
     </div>
     <partial name="_QuickActions" model="actions" />
+    </div>
 </div>

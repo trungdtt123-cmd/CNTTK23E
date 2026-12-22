@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/account.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/doctor-discovery.css" asp-append-version="true" />
 </head>
 <body>
     <a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
@@ -33,9 +34,12 @@
                 <div class="collapse navbar-collapse" id="main-navigation">
                     <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
                         <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="FindDoctors" asp-action="Index">Bác sĩ</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="FindDoctors" asp-action="Index" asp-route-focus="departments">Chuyên khoa</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="booking-guide">Hướng dẫn</a></li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li class="nav-item"><a class="nav-link" asp-controller="Dashboard" asp-action="Index">Tổng quan</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Dashboard" asp-action="Index">Không gian làm việc</a></li>
                             <li class="nav-item dropdown user-menu">
                                 <button class="user-menu__button" type="button" data-bs-toggle="dropdown"
                                         aria-expanded="false" aria-label="Mở menu tài khoản">
@@ -47,6 +51,7 @@
                                     <svg width="16" height="16" aria-hidden="true"><use href="/images/icons.svg#chevron-down"></use></svg>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-soft account-dropdown">
+                                    @if (role == "Patient") { <li><a class="dropdown-item" asp-controller="Appointments" asp-action="Index">Lịch khám của tôi</a></li> }
                                     <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a></li>
                                     <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a></li>
                                     <li><hr class="dropdown-divider" /></li>

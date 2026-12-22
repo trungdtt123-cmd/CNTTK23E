@@ -30,6 +30,7 @@ builder.Services.AddMediQueueAuthentication(builder.Configuration);
 builder.Services.AddMediQueueMessaging(builder.Configuration);
 builder.Services.AddHostedService<OutboxDispatcher>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<OperationalSummaryService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IRoomService, RoomService>();

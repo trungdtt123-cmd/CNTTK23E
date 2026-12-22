@@ -4,6 +4,7 @@ namespace MediQueue.Web.Models.ViewModels.Account;
 
 public sealed class RegisterViewModel
 {
+    public string? ReturnUrl { get; set; }
     [Required(ErrorMessage = "Vui lòng nhập họ và tên.")]
     [StringLength(200, ErrorMessage = "Họ và tên không vượt quá 200 ký tự.")]
     [Display(Name = "Họ và tên")]

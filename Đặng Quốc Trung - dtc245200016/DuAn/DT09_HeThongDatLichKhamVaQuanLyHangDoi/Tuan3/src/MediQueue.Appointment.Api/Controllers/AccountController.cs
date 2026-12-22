@@ -12,6 +12,7 @@ namespace MediQueue.Appointment.Api.Controllers;
 [Authorize]
 public sealed class AccountController(IAccountService accountService) : ControllerBase
 {
+    // Chức năng: Đăng ký tài khoản bệnh nhân.
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting(MediQueueAuthenticationExtensions.RegisterPolicy)]
@@ -27,6 +28,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
             : ToProblem(result.Error!);
     }
 
+    // Chức năng: Đăng nhập tài khoản.
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(MediQueueAuthenticationExtensions.LoginPolicy)]
@@ -42,6 +44,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
         return result.Succeeded ? Ok(result.Value) : ToProblem(result.Error!);
     }
 
+    // Chức năng: Đăng xuất tài khoản.
     [HttpPost("logout")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
@@ -50,6 +53,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
         return result.Succeeded ? NoContent() : ToProblem(result.Error!);
     }
 
+    // Chức năng: Lấy thông tin tài khoản hiện tại.
     [HttpGet("me")]
     [ProducesResponseType<AccountProfileResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
@@ -59,6 +63,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
         return result.Succeeded ? Ok(result.Value) : ToProblem(result.Error!);
     }
 
+    // Chức năng: Cập nhật hồ sơ cá nhân.
     [HttpPut("profile")]
     [ProducesResponseType<AccountProfileResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateProfile(
@@ -70,6 +75,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
         return result.Succeeded ? Ok(result.Value) : ToProblem(result.Error!);
     }
 
+    // Chức năng: Đổi mật khẩu tài khoản.
     [HttpPost("change-password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ChangePassword(

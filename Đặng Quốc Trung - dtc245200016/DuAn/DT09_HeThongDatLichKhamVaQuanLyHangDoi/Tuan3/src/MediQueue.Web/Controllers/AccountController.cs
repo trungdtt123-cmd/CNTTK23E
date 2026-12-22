@@ -3,6 +3,7 @@ using MediQueue.Contracts.Authentication;
 using MediQueue.Web.Authentication;
 using MediQueue.Web.Clients;
 using MediQueue.Web.Models.ViewModels.Account;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,12 +21,14 @@ public sealed class AccountController(
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToAction("Index", "Dashboard");
+            return User.IsInRole("Patient") && IsBookingReturnUrl(returnUrl)
+                ? LocalRedirect(returnUrl!) : RedirectToAction("Index", "Dashboard");
         }
 
+        ModelState.Remove(nameof(LoginViewModel.ReturnUrl));
         return View(new LoginViewModel
         {
-            ReturnUrl = IsSafeReturnUrl(returnUrl) ? returnUrl : null
+            ReturnUrl = IsBookingReturnUrl(returnUrl) ? returnUrl : null
         });
     }
 
@@ -35,7 +38,8 @@ public sealed class AccountController(
         LoginViewModel model,
         CancellationToken cancellationToken)
     {
-        model.ReturnUrl = IsSafeReturnUrl(model.ReturnUrl) ? model.ReturnUrl : null;
+        model.ReturnUrl = IsBookingReturnUrl(model.ReturnUrl) ? model.ReturnUrl : null;
+        ModelState.Remove(nameof(LoginViewModel.ReturnUrl));
         if (!ModelState.IsValid)
         {
             ClearPassword(model);
@@ -53,21 +57,22 @@ public sealed class AccountController(
         }
 
         await authenticationService.SignInAsync(HttpContext, result.Value!, cancellationToken);
-        return model.ReturnUrl is not null
+        return model.ReturnUrl is not null && result.Value!.Role == "Patient"
             ? LocalRedirect(model.ReturnUrl)
             : RedirectToAction("Index", "Dashboard");
     }
 
     [AllowAnonymous]
     [HttpGet("account/register")]
-    public IActionResult Register()
+    public IActionResult Register(string? returnUrl = null)
     {
         if (User.Identity?.IsAuthenticated == true)
         {
             return RedirectToAction("Index", "Dashboard");
         }
 
-        return View(new RegisterViewModel());
+        ModelState.Remove(nameof(RegisterViewModel.ReturnUrl));
+        return View(new RegisterViewModel { ReturnUrl = IsBookingReturnUrl(returnUrl) ? returnUrl : null });
     }
 
     [AllowAnonymous]
@@ -76,6 +81,8 @@ public sealed class AccountController(
         RegisterViewModel model,
         CancellationToken cancellationToken)
     {
+        model.ReturnUrl = IsBookingReturnUrl(model.ReturnUrl) ? model.ReturnUrl : null;
+        ModelState.Remove(nameof(RegisterViewModel.ReturnUrl));
         if (!ModelState.IsValid)
         {
             ClearPasswords(model);
@@ -101,7 +108,7 @@ public sealed class AccountController(
         }
 
         TempData["SuccessMessage"] = "Tài khoản bệnh nhân đã được tạo. Bạn có thể đăng nhập ngay.";
-        return RedirectToAction(nameof(Login));
+        return RedirectToAction(nameof(Login), new { returnUrl = model.ReturnUrl });
     }
 
     [Authorize]
@@ -231,15 +238,30 @@ public sealed class AccountController(
             apiResult?.Problem?.IsUnavailable == true
                 ? "Bạn đã đăng xuất trên thiết bị này. Dịch vụ xác thực đang tạm gián đoạn."
                 : "Bạn đã đăng xuất an toàn.";
-        return RedirectToAction(nameof(Login));
+        return RedirectToAction("Index", "Home");
     }
 
     [AllowAnonymous]
     [HttpGet("account/access-denied")]
     public IActionResult AccessDenied() => View();
 
-    private bool IsSafeReturnUrl(string? returnUrl) =>
-        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl);
+    private bool IsBookingReturnUrl(string? returnUrl)
+    {
+        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl) ||
+            !returnUrl.StartsWith("/my-appointments/confirm/", StringComparison.Ordinal) ||
+            returnUrl.Contains('#', StringComparison.Ordinal))
+            return false;
+        string[] parts = returnUrl.Split('?', 2);
+        if (!Guid.TryParseExact(parts[0]["/my-appointments/confirm/".Length..], "D", out Guid slotId) ||
+            slotId == Guid.Empty) return false;
+        if (parts.Length == 1) return true;
+        var query = QueryHelpers.ParseQuery('?' + parts[1]);
+        if (query.Count != 2 || !query.TryGetValue("doctorId", out var doctorValues) ||
+            doctorValues.Count != 1 || !Guid.TryParseExact(doctorValues[0], "D", out Guid doctorId) ||
+            doctorId == Guid.Empty || !query.TryGetValue("date", out var dateValues) ||
+            dateValues.Count != 1 || !DateOnly.TryParseExact(dateValues[0], "yyyy-MM-dd", out _)) return false;
+        return true;
+    }
 
     private async Task<IActionResult?> HandleAuthenticatedFailureAsync(
         ApiProblem? problem,

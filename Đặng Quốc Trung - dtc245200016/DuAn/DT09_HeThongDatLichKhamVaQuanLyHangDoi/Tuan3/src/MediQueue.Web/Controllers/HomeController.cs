@@ -1,15 +1,20 @@
 using System.Diagnostics;
+using MediQueue.Contracts.Discovery;
+using MediQueue.Web.Clients;
 using MediQueue.Web.Models.ViewModels;
+using MediQueue.Web.Models.ViewModels.Discovery;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MediQueue.Web.Controllers;
 
-public sealed class HomeController : Controller
+public sealed class HomeController(IDoctorDiscoveryApiClient discovery) : Controller
 {
     [HttpGet]
-    public IActionResult Index()
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
-        return View();
+        ApiClientResult<DoctorDiscoveryPage> result = await discovery.SearchAsync(null, new(PageSize: 10), ct);
+        return View(new PublicHomeViewModel(result.Value, !result.Succeeded));
     }
 
     [HttpGet]

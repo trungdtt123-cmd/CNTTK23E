@@ -24,7 +24,7 @@ public sealed class QueuesController(IQueueApiClient api, IMvcAuthenticationServ
             session.AccessToken, doctorId, idempotencyKey, ct);
         return Finish(result, doctorId, date,
             result.Value?.Outcome == "NoEligible" ? "Hiện chưa có bệnh nhân đủ điều kiện để gọi." :
-            "Đã gọi bệnh nhân tiếp theo.");
+            "Đã gọi bệnh nhân tiếp theo.", result.Problem?.IsUnavailable == true ? idempotencyKey : null);
     }
 
     [HttpPost("complete"), Authorize(Roles = "Doctor"), ValidateAntiForgeryToken]
@@ -50,7 +50,7 @@ public sealed class QueuesController(IQueueApiClient api, IMvcAuthenticationServ
     }
 
     private IActionResult Finish(ApiClientResult<QueueCommandResponse> result,
-        Guid doctorId, DateOnly date, string success)
+        Guid doctorId, DateOnly date, string success, Guid? retryKey = null)
     {
         if (result.Problem?.StatusCode == HttpStatusCode.Unauthorized)
             return RedirectToAction("Login", "Account");
@@ -60,11 +60,11 @@ public sealed class QueuesController(IQueueApiClient api, IMvcAuthenticationServ
         else TempData["WarningMessage"] = result.Problem!.IsUnavailable
             ? "Chưa xác minh được kết quả thao tác. Vui lòng làm mới hàng đợi trước khi thử lại."
             : result.Problem.Detail;
-        return RedirectToAction(nameof(Index), new { doctorId, date = date.ToString("yyyy-MM-dd") });
+        return RedirectToAction(nameof(Index), new { doctorId, date = date.ToString("yyyy-MM-dd"), retryKey });
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(Guid? doctorId, string? date, CancellationToken ct)
+    public async Task<IActionResult> Index(Guid? doctorId, string? date, Guid? retryKey, CancellationToken ct)
     {
         AuthenticationSession? session = await authentication.GetCurrentSessionAsync(HttpContext, ct);
         if (session is null) return RedirectToAction("Login", "Account");
@@ -86,6 +86,7 @@ public sealed class QueuesController(IQueueApiClient api, IMvcAuthenticationServ
                     "Ngày khám không hợp lệ. Vui lòng chọn lại."));
             selectedDate = parsed;
         }
+        selectedDate ??= DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
         if (!doctorId.HasValue)
             return View(new QueueOverviewViewModel(doctors, null, selectedDate, null, null));
         ApiClientResult<QueueSummaryDto> result = await api.GetAsync(session.AccessToken,
@@ -94,6 +95,6 @@ public sealed class QueuesController(IQueueApiClient api, IMvcAuthenticationServ
         if (result.Problem?.StatusCode == HttpStatusCode.Forbidden)
             return RedirectToAction("AccessDenied", "Account");
         return View(new QueueOverviewViewModel(doctors, doctorId, selectedDate, result.Value,
-            result.Succeeded ? null : "Chưa tải được hàng đợi. Vui lòng thử lại."));
+            result.Succeeded ? null : "Chưa tải được hàng đợi. Vui lòng thử lại.", retryKey));
     }
 }

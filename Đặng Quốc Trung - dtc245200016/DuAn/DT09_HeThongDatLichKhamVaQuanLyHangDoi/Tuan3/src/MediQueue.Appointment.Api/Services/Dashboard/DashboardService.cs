@@ -155,38 +155,38 @@ public sealed class DashboardService(MediQueueDbContext dbContext) : IDashboardS
 
     private Task<DashboardCountSummary> CountUsersAsync(CancellationToken cancellationToken) =>
         CountAsync(
-            dbContext.Users.AsNoTracking().Select(user => new ActiveItem(user.IsActive)),
+            dbContext.Users.AsNoTracking().Select(user => user.IsActive),
             cancellationToken);
 
     private Task<DashboardCountSummary> CountDoctorsAsync(CancellationToken cancellationToken) =>
         CountAsync(
-            dbContext.Doctors.AsNoTracking().Select(doctor => new ActiveItem(doctor.IsActive)),
+            dbContext.Doctors.AsNoTracking().Select(doctor => doctor.IsActive),
             cancellationToken);
 
     private Task<DashboardCountSummary> CountPatientsAsync(CancellationToken cancellationToken) =>
         CountAsync(
-            dbContext.Patients.AsNoTracking().Select(patient => new ActiveItem(patient.IsActive)),
+            dbContext.Patients.AsNoTracking().Select(patient => patient.IsActive),
             cancellationToken);
 
     private Task<DashboardCountSummary> CountDepartmentsAsync(CancellationToken cancellationToken) =>
         CountAsync(
-            dbContext.Departments.AsNoTracking().Select(department => new ActiveItem(department.IsActive)),
+            dbContext.Departments.AsNoTracking().Select(department => department.IsActive),
             cancellationToken);
 
     private Task<DashboardCountSummary> CountRoomsAsync(CancellationToken cancellationToken) =>
         CountAsync(
-            dbContext.Rooms.AsNoTracking().Select(room => new ActiveItem(room.IsActive)),
+            dbContext.Rooms.AsNoTracking().Select(room => room.IsActive),
             cancellationToken);
 
     private static async Task<DashboardCountSummary> CountAsync(
-        IQueryable<ActiveItem> query,
+        IQueryable<bool> query,
         CancellationToken cancellationToken)
     {
         DashboardCountSummary? count = await query
             .GroupBy(_ => 1)
             .Select(group => new DashboardCountSummary(
                 group.Count(),
-                group.Count(item => item.IsActive)))
+                group.Count(isActive => isActive)))
             .SingleOrDefaultAsync(cancellationToken);
         return count ?? new DashboardCountSummary(0, 0);
     }
@@ -209,5 +209,4 @@ public sealed class DashboardService(MediQueueDbContext dbContext) : IDashboardS
 
     private sealed record AccountData(string Email, string? PhoneNumber, bool IsActive, string? StaffFullName);
 
-    private sealed record ActiveItem(bool IsActive);
 }

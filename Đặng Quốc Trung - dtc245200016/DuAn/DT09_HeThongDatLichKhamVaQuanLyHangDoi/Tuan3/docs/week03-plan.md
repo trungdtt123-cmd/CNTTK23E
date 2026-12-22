@@ -1,5 +1,13 @@
 # Kế hoạch triển khai MediQueue — Tuần 3
 
+## Prompt 04.13.2
+
+Receptionist/Admin Dashboard đã được mở rộng theo ngày khám, danh sách tác nghiệp, tổng hợp bác sĩ và biểu đồ trạng thái Admin. Read model chỉ đọc, không thay schema. Quality gate và giới hạn nghiệm thu được ghi ở [progress.md](progress.md); ý nghĩa KPI và cách tự kiểm tra ở [staff-workspace.md](staff-workspace.md). Chưa chuyển sang 04.14.
+
+## Prompt 04.13.1
+
+Dashboard Patient nhiều lịch, danh sách tiếp nhận Receptionist, chỉ số Admin theo ngày/tài nguyên toàn hệ thống và operational badge đã được triển khai trong working tree Tuần 3. API summary chỉ đọc, không có migration. Tiêu chí nghiệm thu còn cần browser thật tại 360/390/768/1024/1366/1920px, hai phiên đăng nhập và môi trường thử nghiệm cô lập cho luồng ghi SQL/RabbitMQ. Xem [patient-experience.md](patient-experience.md), [staff-workspace.md](staff-workspace.md) và [realtime-notifications.md](realtime-notifications.md). Không chuyển sang giai đoạn tiếp theo trước khi báo cáo quality gate và nghiệm thu.
+
 ## 1. Mục tiêu và giới hạn
 
 Tuần 3 kế thừa commit Tuần 2 `3669b69` và hướng tới hoàn thiện luồng đặt lịch, cấp số, điều phối hàng đợi và cập nhật realtime. Mỗi giai đoạn chỉ được đánh dấu hoàn thành khi có mã chạy, kiểm thử phù hợp và bằng chứng cập nhật trong `progress.md`.
@@ -114,6 +122,7 @@ Các giới hạn xuyên suốt:
 - Doctor quản lý lịch/hàng đợi của mình; Receptionist hỗ trợ đặt/hủy/check-in/theo dõi; Admin quản trị cấu hình và giám sát.
 - Không hiển thị placeholder, số liệu giả hoặc nội dung kỹ thuật cho người dùng cuối.
 - Gate: authorization backend cho từng command và visual/responsive regression.
+- Đã bổ sung dashboard theo phạm vi dữ liệu thật, hàng đợi Doctor có phân khu và trạng thái thao tác, danh sách lọc cho Receptionist/Admin, thẻ mobile và giữ realtime theo Doctor/ngày. Xem [staff-workspace.md](staff-workspace.md). Browser/SQL thật chưa được suy ra từ TestServer.
 
 ### 04.14 — Quality gate Tuần 3
 
@@ -133,3 +142,9 @@ Mỗi giai đoạn phải giữ regression của Tuần 2. Thay đổi schema, p
 - Một Pull Request Tuần 3: `DuAn-Tuan3 - dtc245200016 - Đặng Quốc Trung`.
 - Có thể có nhiều commit thật theo lát cắt; không commit/push/PR tự động.
 - Commit khởi tạo đề xuất sau khi sinh viên nghiệm thu 04.1: `chore(tuan3): initialize week three foundation`.
+## Prompt 04.13.4 — Website công khai
+
+- Public: `/`, `/find-doctors`, `/find-doctors/{id}/slots`, Login/Register. Chỉ hai GET API discovery mở anonymous; DTO tối thiểu, lọc/phân trang dùng cùng service hiện có.
+- Protected: `/dashboard`, GET/POST xác nhận booking, lịch và queue cá nhân, hồ sơ, notification/SignalR, các route nhân viên/quản trị.
+- Chọn slot không giữ chỗ. ReturnUrl chỉ chấp nhận path xác nhận slot GUID cùng query `doctorId` GUID và `date` ISO hợp lệ; POST Login/Register luôn lọc lại và xóa ModelState cũ trước render. Patient trở lại preview, staff về Dashboard; lỗi slot hướng dẫn chọn lại.
+- Test: anonymous API/MVC, ReturnUrl độc hại, Role, SQL read-only opt-in, build/format. Browser đăng nhập thật và RabbitMQ→SignalR cần nghiệm thu riêng; không ghi dữ liệu vào `MediQueue` trong test.

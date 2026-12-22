@@ -10,8 +10,13 @@ public sealed class FakeQueueApiClient : IQueueApiClient
             new(appointmentId, Guid.NewGuid(), DateTimeOffset.UtcNow, false, 13)));
 
     public Task<ApiClientResult<QueueCommandResponse>> CallNextAsync(string token, Guid doctorId,
-        Guid idempotencyKey, CancellationToken ct) => Task.FromResult(
-            ApiClientResult<QueueCommandResponse>.Success(new("NoEligible", null, null, null, 13, null)));
+        Guid idempotencyKey, CancellationToken ct)
+    {
+        LastCallNextKey = idempotencyKey;
+        return Task.FromResult(CallNextUnavailable
+            ? ApiClientResult<QueueCommandResponse>.Failure(ApiProblem.Unavailable())
+            : ApiClientResult<QueueCommandResponse>.Success(new("NoEligible", null, null, null, 13, null)));
+    }
 
     public Task<ApiClientResult<QueueCommandResponse>> CompleteAsync(string token, Guid ticketId,
         CancellationToken ct) => Task.FromResult(ApiClientResult<QueueCommandResponse>.Success(
@@ -27,6 +32,8 @@ public sealed class FakeQueueApiClient : IQueueApiClient
     public int? VisitNumber { get; set; }
     public bool EnableCheckIn { get; set; }
     public bool EnableCallNext { get; set; }
+    public bool CallNextUnavailable { get; set; }
+    public Guid? LastCallNextKey { get; private set; }
 
     public Task<ApiClientResult<IReadOnlyList<QueueDoctorOptionDto>>> DoctorsAsync(string token,
         CancellationToken ct) => Task.FromResult(ApiClientResult<IReadOnlyList<QueueDoctorOptionDto>>.Success(

@@ -35,10 +35,13 @@ public sealed class DoctorDiscoveryApiTests : IClassFixture<DoctorDiscoveryApiFa
     }
 
     [Fact]
-    public async Task Anonymous_is_unauthorized_and_management_route_stays_restricted()
+    public async Task Anonymous_can_discover_but_management_route_stays_restricted()
     {
         using HttpClient anonymous = factory.CreateClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/doctors")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync("/doctors")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/doctors/{FakeDoctorDiscoveryService.Id}/slots?date=2027-01-04")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/doctors")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync("/appointments", null)).StatusCode);
         using HttpClient patient = Client("Patient");
         Assert.Equal(HttpStatusCode.Forbidden, (await patient.GetAsync("/api/doctors")).StatusCode);
     }

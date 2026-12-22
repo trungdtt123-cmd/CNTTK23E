@@ -31,8 +31,12 @@ public sealed class AppointmentManagementService(MediQueueDbContext db, TimeProv
         if (!string.IsNullOrWhiteSpace(query.Status) &&
             (!Enum.TryParse<AppointmentStatus>(query.Status, true, out var parsedStatus) || !Enum.IsDefined(parsedStatus)))
             return Fail<AppointmentPage>(400, "Trạng thái không hợp lệ", "Vui lòng chọn trạng thái lịch hẹn hợp lệ.", "invalid-status");
-        if (query.Timeline is not null and not "upcoming" and not "history")
+        if (query.Timeline is not null and not "upcoming" and not "history" and not "attention" and not "checkin" and not "closed")
             return Fail<AppointmentPage>(400, "Bộ lọc không hợp lệ", "Vui lòng chọn nhóm lịch khám hợp lệ.", "invalid-timeline");
+        if (query.Timeline == "attention" && scope.Value!.Role != SystemRoles.Patient ||
+            query.Timeline == "checkin" && scope.Value!.Role != SystemRoles.Receptionist ||
+            query.Timeline == "closed" && scope.Value!.Role is not (SystemRoles.Admin or SystemRoles.Receptionist))
+            return Fail<AppointmentPage>(403, "Không có quyền", "Nhóm lịch không thuộc phạm vi truy cập.", "timeline-forbidden");
         IQueryable<BookingEntity> appointments = Authorized(scope.Value!).AsNoTracking();
         DateTimeOffset now = clock.GetUtcNow();
         if (query.Timeline == "upcoming")
@@ -41,6 +45,26 @@ public sealed class AppointmentManagementService(MediQueueDbContext db, TimeProv
         if (query.Timeline == "history")
             appointments = appointments.Where(a => a.TimeSlot.StartAtUtc < now ||
                 a.Status == AppointmentStatus.Completed || a.Status == AppointmentStatus.Cancelled || a.Status == AppointmentStatus.NoShow);
+        if (query.Timeline == "attention")
+            appointments = appointments.Where(a => a.Status == AppointmentStatus.Serving ||
+                (a.Status == AppointmentStatus.Waiting && a.CheckedInAtUtc != null) ||
+                (a.TimeSlot.EndAtUtc > now &&
+                    (a.Status == AppointmentStatus.PendingNumber || a.Status == AppointmentStatus.Waiting)));
+        if (query.Timeline == "checkin")
+        {
+            DateOnly targetDate = query.From ?? BusinessTime.GetVietnamServiceDate(now);
+            if (targetDate == DateOnly.MaxValue || query.To.HasValue && query.To != targetDate)
+                return Fail<AppointmentPage>(400, "Ngày khám không hợp lệ", "Chỉ chọn một ngày cho danh sách tiếp nhận.", "invalid-date");
+            DateTimeOffset fromToday = BusinessTime.ToUtc(targetDate, TimeOnly.MinValue);
+            DateTimeOffset untilToday = BusinessTime.ToUtc(targetDate.AddDays(1), TimeOnly.MinValue);
+            appointments = appointments.Where(a => a.TimeSlot.StartAtUtc >= fromToday &&
+                a.TimeSlot.StartAtUtc < untilToday && a.Status == AppointmentStatus.Waiting &&
+                a.CheckedInAtUtc == null && a.QueueTicket != null &&
+                a.QueueTicket.Status == QueueTicketStatus.Waiting);
+        }
+        if (query.Timeline == "closed")
+            appointments = appointments.Where(a => a.Status == AppointmentStatus.Cancelled ||
+                a.Status == AppointmentStatus.NoShow);
         if (query.From.HasValue)
         {
             DateTimeOffset from = BusinessTime.ToUtc(query.From.Value, TimeOnly.MinValue);
@@ -70,7 +94,11 @@ public sealed class AppointmentManagementService(MediQueueDbContext db, TimeProv
         int count = await appointments.CountAsync(ct);
         if ((long)(query.Page - 1) * query.PageSize >= int.MaxValue)
             return Fail<AppointmentPage>(400, "Trang không hợp lệ", "Số trang vượt giới hạn.", "invalid-page");
-        IQueryable<BookingEntity> ordered = query.Timeline == "upcoming"
+        IQueryable<BookingEntity> ordered = query.Timeline == "attention"
+            ? appointments.OrderBy(a => a.Status == AppointmentStatus.Serving ? 0 :
+                a.Status == AppointmentStatus.Waiting && a.CheckedInAtUtc != null ? 1 : 2)
+                .ThenBy(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id)
+            : query.Timeline is "upcoming" or "checkin"
             ? appointments.OrderBy(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id)
             : appointments.OrderByDescending(a => a.TimeSlot.StartAtUtc).ThenBy(a => a.Id);
         var rows = await ordered

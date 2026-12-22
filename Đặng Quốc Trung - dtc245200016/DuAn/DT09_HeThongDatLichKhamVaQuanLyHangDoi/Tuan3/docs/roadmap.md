@@ -91,3 +91,5 @@ chore(tuan3): initialize week three foundation
 
 Prompt 04.12 đã bổ sung luồng Patient trên MVC và contract vị trí phòng tương thích ngược; phần browser/SQL end-to-end nằm ở gate nghiệm thu Tuần 3. Xem [patient-experience.md](patient-experience.md). Không chuyển công việc giao diện Doctor/Receptionist/Admin của 04.13 vào 04.12.
 
+Prompt 04.13 cải thiện không gian Doctor/Receptionist/Admin trên MVC và giữ nguyên quyền API/Hub. Nghiệm thu browser, SQL transaction và broker thật tiếp tục ở gate Tuần 3; xem [staff-workspace.md](staff-workspace.md). Receptionist đặt lịch hộ cần contract/backend riêng vì API đặt lịch hiện chỉ dành cho Patient.
+

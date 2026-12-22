@@ -10,6 +10,7 @@ namespace MediQueue.Appointment.Api.Controllers;
 [Route("health")]
 public sealed class HealthController : ControllerBase
 {
+    // Chức năng: Kiểm tra trạng thái hoạt động của API.
     [HttpGet]
     [ProducesResponseType<ServiceStatusResponse>(StatusCodes.Status200OK)]
     public ActionResult<ServiceStatusResponse> Get()
@@ -17,6 +18,7 @@ public sealed class HealthController : ControllerBase
         return Ok(new ServiceStatusResponse("MediQueue.Appointment.Api", "Healthy"));
     }
 
+    // Chức năng: Kiểm tra trạng thái các dịch vụ phụ thuộc.
     [HttpGet("dependencies")]
     public async Task<IActionResult> Dependencies(
         [FromServices] MediQueueDbContext db,

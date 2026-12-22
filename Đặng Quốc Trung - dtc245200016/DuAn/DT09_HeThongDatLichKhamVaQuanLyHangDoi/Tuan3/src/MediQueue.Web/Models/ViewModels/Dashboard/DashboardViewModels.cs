@@ -1,21 +1,34 @@
 using MediQueue.Contracts.Dashboard;
 using MediQueue.Contracts.Appointments;
+using MediQueue.Contracts.Queues;
 
 namespace MediQueue.Web.Models.ViewModels.Dashboard;
 
 public abstract record DashboardPageViewModel(DashboardResponse Dashboard);
 
-public sealed record AdminDashboardViewModel(DashboardResponse Dashboard)
+public sealed record AdminDashboardViewModel(DashboardResponse Dashboard,
+    DateOnly ServiceDate, int? TodayAppointments = null, int? WaitingToday = null,
+    int? ServingToday = null, int? CompletedToday = null, bool AppointmentsUnavailable = false,
+    OperationalSummary? Operations = null, DoctorDailyActivityPage? DoctorActivity = null,
+    bool ActivityUnavailable = false)
     : DashboardPageViewModel(Dashboard);
 
-public sealed record DoctorDashboardViewModel(DashboardResponse Dashboard)
+public sealed record DoctorDashboardViewModel(DashboardResponse Dashboard,
+    DateOnly ServiceDate, QueueSummaryDto? Queue = null, int? TodayAppointments = null,
+    bool QueueUnavailable = false, bool AppointmentsUnavailable = false)
     : DashboardPageViewModel(Dashboard);
 
-public sealed record ReceptionistDashboardViewModel(DashboardResponse Dashboard)
+public sealed record ReceptionistDashboardViewModel(DashboardResponse Dashboard,
+    DateOnly ServiceDate, int? TodayAppointments = null, int? WaitingToday = null,
+    int? ServingToday = null, int? CompletedToday = null, bool AppointmentsUnavailable = false,
+    OperationalSummary? Operations = null, AppointmentPage? NeedsCheckIn = null,
+    AppointmentPage? DailyAppointments = null, string AppointmentFilter = "all",
+    DoctorDailyActivityPage? DoctorActivity = null, bool ActivityUnavailable = false,
+    bool ListUnavailable = false)
     : DashboardPageViewModel(Dashboard);
 
 public sealed record PatientDashboardViewModel(DashboardResponse Dashboard,
-    AppointmentBookingResponse? NextAppointment = null, int? UpcomingCount = null,
+    AppointmentPage? Attention = null, int? UpcomingCount = null,
     int? WaitingCount = null, int? CompletedCount = null, bool AppointmentsUnavailable = false)
     : DashboardPageViewModel(Dashboard);
 

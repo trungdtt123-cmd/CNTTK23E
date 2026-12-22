@@ -11,14 +11,21 @@ public sealed class FakeAppointmentBookingApiClient : IAppointmentBookingApiClie
     public Guid? LastKey { get; private set; }
     public bool FailBooking { get; set; }
     public bool Unavailable { get; set; }
+    public bool SlotUnavailable { get; set; }
     public bool ListUnavailable { get; set; }
     public bool NoAppointments { get; set; }
     public bool Cancelled { get; private set; }
     public string? StatusOverride { get; set; }
     public int? QueueNumberOverride { get; set; }
+    public IReadOnlyList<AppointmentBookingResponse> ExtraAppointments { get; set; } = [];
+    public AppointmentQuery? LastQuery { get; private set; }
+    public AppointmentQuery? LastCheckInQuery { get; private set; }
 
     public Task<ApiClientResult<AppointmentBookingPreview>> PreviewAsync(string token, Guid slotId, CancellationToken ct) =>
-        Task.FromResult(Unavailable
+        Task.FromResult(SlotUnavailable
+            ? ApiClientResult<AppointmentBookingPreview>.Failure(new ApiProblem(HttpStatusCode.Conflict,
+                "Khung giờ không khả dụng", "Khung giờ vừa hết chỗ.", new Dictionary<string, string[]>()))
+            : Unavailable
             ? ApiClientResult<AppointmentBookingPreview>.Failure(ApiProblem.Unavailable())
             : ApiClientResult<AppointmentBookingPreview>.Success(new(slotId, Guid.NewGuid(), "Bác sĩ An",
                 "Nội khoa", "Phòng 101", new(2027, 1, 4), new(8, 0), new(8, 30), "Nguyễn An", "0900000000", 1)));
@@ -40,17 +47,33 @@ public sealed class FakeAppointmentBookingApiClient : IAppointmentBookingApiClie
 
     public async Task<ApiClientResult<AppointmentPage>> ListAsync(string token, AppointmentQuery query, CancellationToken ct)
     {
+        LastQuery = query;
+        if (query.Timeline == "checkin") LastCheckInQuery = query;
         if (ListUnavailable) return ApiClientResult<AppointmentPage>.Failure(ApiProblem.Unavailable());
         if (NoAppointments) return ApiClientResult<AppointmentPage>.Success(
             new AppointmentPage([], 0, query.Page, query.PageSize));
         AppointmentBookingResponse item = (await GetAsync(token, AppointmentId, ct)).Value!;
-        bool matches = (query.Status is null || query.Status == item.Status) &&
-            (query.Timeline is null || query.Timeline == "upcoming" &&
-                item.AppointmentDate >= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)) &&
-                item.Status is "PendingNumber" or "Waiting" or "Serving" ||
-                query.Timeline == "history" && item.Status is "Completed" or "Cancelled" or "NoShow");
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var matches = new[] { item }.Concat(ExtraAppointments)
+            .Where(a => (!query.From.HasValue || a.AppointmentDate >= query.From.Value) &&
+                (!query.To.HasValue || a.AppointmentDate <= query.To.Value) &&
+                (query.Status is null || query.Status == a.Status) &&
+                (query.Timeline is null || query.Timeline == "upcoming" &&
+                    a.AppointmentDate >= DateOnly.FromDateTime(now.AddHours(7).DateTime) &&
+                    a.Status is "PendingNumber" or "Waiting" or "Serving" ||
+                    query.Timeline == "history" && a.Status is "Completed" or "Cancelled" or "NoShow" ||
+                    query.Timeline == "attention" && (a.Status == "Serving" ||
+                        a.Status == "Waiting" && a.CheckedInAtUtc.HasValue ||
+                        a.Status is "PendingNumber" or "Waiting" &&
+                        new DateTimeOffset(a.AppointmentDate.ToDateTime(a.EndTime), TimeSpan.FromHours(7)) > now) ||
+                    query.Timeline == "checkin" && a.Status == "Waiting" && a.QueueNumber.HasValue &&
+                        !a.CheckedInAtUtc.HasValue && a.AppointmentDate == DateOnly.FromDateTime(now.AddHours(7).DateTime)))
+            .OrderBy(a => query.Timeline == "attention" ? a.Status == "Serving" ? 0 :
+                a.Status == "Waiting" && a.CheckedInAtUtc.HasValue ? 1 : 2 : 0)
+            .ThenBy(a => a.AppointmentDate).ThenBy(a => a.StartTime).ThenBy(a => a.AppointmentId).ToArray();
         return ApiClientResult<AppointmentPage>.Success(new AppointmentPage(
-            matches ? [item] : [], matches ? 1 : 0, query.Page, query.PageSize));
+            matches.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToArray(),
+            matches.Length, query.Page, query.PageSize));
     }
 
     public Task<ApiClientResult> CancelAsync(string token, Guid appointmentId, CancellationToken ct)

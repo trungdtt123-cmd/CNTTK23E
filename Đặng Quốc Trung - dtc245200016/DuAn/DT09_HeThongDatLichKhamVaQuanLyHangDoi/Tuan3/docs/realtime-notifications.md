@@ -1,5 +1,15 @@
 # Thông báo thời gian thực — Prompt 04.11
 
+## Dashboard nhân viên 04.13.2
+
+Dashboard Receptionist/Admin tái sử dụng một WebSocket badge có sẵn và group `staff:operations` xác thực Role. `OperationsChanged` chỉ là tín hiệu, không mang dữ liệu bệnh nhân. `staff-dashboard.js` gộp tín hiệu gần nhau, gọi lại trang MVC cùng ngày/bộ lọc, kiểm tra Role/ngày trong HTML rồi thay snapshot nội dung; response cũ bị hủy và không ghi đè response mới. Khi mất kết nối, dữ liệu hiện có vẫn hiển thị cùng trạng thái tạm mất kết nối; khi reconnect, focus hoặc tab hiện lại sẽ tải lại. Không có WebSocket riêng cho từng bác sĩ/card và không cộng trừ KPI theo số event. Staff Dashboard ngày quá khứ vẫn giữ ngày chọn khi refresh. Route proxy WebSocket GET/HTTP/2 CONNECT và quyền group giữ nguyên.
+
+## Bổ sung Prompt 04.13.1: operational badge
+
+Web MVC gọi đúng một `GET /api/dashboard/operational-summary` qua typed API client cho mỗi lần làm mới sidebar. Endpoint trả count theo danh tính/Role, giờ server, mốc đánh giá tiếp theo và DoctorId của chính Doctor; không trả dữ liệu bệnh nhân. Badge 0 ẩn, 1–99 hiện số, lớn hơn 99 hiện `99+`; lỗi tải giữ count đã xác nhận và báo chưa cập nhật. Frontend đặt một timer đến mốc gần nhất (hết slot của lịch Patient chưa check-in, giờ bắt đầu của ticket Doctor đã check-in hoặc đầu ngày Việt Nam), đánh giá lại khi tab hiển thị/focus. Không polling liên tục hay tự đổi Appointment/QueueTicket.
+
+Notification Service phát `OperationsChanged` chỉ như tín hiệu invalidation cho group Receptionist/Admin đã kiểm tra Role qua backend; không chứa PatientId/PHI. Doctor dùng subscription queue của chính mình; Patient Dashboard đăng ký tối đa 10 AppointmentId với xác minh sở hữu từng lịch trên một WebSocket. Browser sau event lấy lại snapshot MVC/API. `AppointmentCancelled` cũng invalidates Doctor queue và staff. Route Web proxy `/realtime/hubs/queues` vẫn hỗ trợ WebSocket GET và HTTP/2 CONNECT, giữ HTTPS/Origin/Cookie/JWT phía server. Giới hạn: Patient badge ngoài các lịch đang hiển thị, và Dashboard tổng hợp khi SignalR mất kết nối, sẽ làm mới khi quay lại tab/điều hướng và tại mốc thời gian; chưa có subscription tổng hợp cho toàn bộ lịch Patient. Kiểm tra F12 Network WS, group completion, sự kiện và request summary; cần nghiệm thu trên browser thật.
+
 ## Điều tra 04.11.3: trang Patient chưa tự cập nhật
 
 F12 của người dùng xác nhận WebSocket `wss://localhost:7102/realtime/hubs/queues` trả **405**. Web dùng `MapGet` nên chặn HTTP/2 WebSocket `CONNECT` ở endpoint routing trước khi proxy chạy; không phải lỗi Queue Worker. Route đã đổi sang `Map` để nhận cả HTTP/1.1 GET và HTTP/2 CONNECT; handler vẫn từ chối request không có WebSocket feature, không đúng HTTPS/Origin hoặc không có phiên hợp lệ. Log route chỉ ghi Request.Method/Request.Protocol để xác minh transport, không ghi token/cookie. Regression test HTTP/2 CONNECT chọn đúng handler và trả 403 khi không có WebSocket feature thay vì 405. Cần restart **Web MVC**; trong F12 Network → WS kiểm tra handshake thành công (HTTP/1.1 GET → 101, HTTP/2 CONNECT → 200), completion `SubscribeAppointment`, snapshot sau subscribe và cập nhật DOM không cần F5. TestServer chưa chứng minh browser handshake thật; chỉ đánh dấu PASS sau kiểm tra thủ công đó. Xem [hướng dẫn WebSockets ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/websockets?view=aspnetcore-10.0#add-http2-websockets-support-for-existing-controllers) và [RFC 8441](https://www.rfc-editor.org/rfc/rfc8441.html).
@@ -73,5 +83,9 @@ Test parser, Hub authorization và tín hiệu qua TestServer đã chạy; **bro
 ### Cập nhật giao diện Patient 04.12
 
 `Details.cshtml` gắn `data-realtime-kind="appointment"` ngay cả khi `PendingNumber` chưa có QueueTicket. Client chỉ hiển thị loading khi snapshot thật còn PendingNumber; nếu chờ quá 12 giây chỉ đổi lời hướng dẫn, không phát command hoặc tự đổi trạng thái. Khi `QueueChanged` tới, client tải lại Appointment và Queue snapshot có phân quyền, kiểm tra version/phạm vi và bỏ response cũ theo cơ chế hiện có. Số thật được hiển thị ngay; toast cấp số chỉ phát một lần khi phiên đang theo dõi thấy chuyển từ PendingNumber sang Waiting có số. Reconnect tải snapshot nhưng không phát lại toast. Xem [patient-experience.md](patient-experience.md) để nghiệm thu thủ công.
+
+### Cập nhật giao diện nhân viên 04.13
+
+`Queues/Index.cshtml` giữ subscription theo queue của Doctor/ngày đang xem, kể cả khi không có ticket. Ngày mặc định Việt Nam được render vào ô lọc và truyền tường minh tới API; chuyển bác sĩ/ngày làm tải trang mới, kết nối cũ được đóng khi rời trang. Trang hiển thị trạng thái kết nối, snapshot mới thay đúng vùng dữ liệu, giữ nút làm mới thủ công. Không đăng ký Hub toàn hệ thống hoặc chuyển sang polling. Xem [staff-workspace.md](staff-workspace.md).
 
 Smoke 04.11.1: TestServer xác minh cookie/route proxy và tải static client; HTTPS thực tế vẫn **NOT VERIFIED** vì `dotnet dev-certs https --check` báo chưa có certificate hợp lệ. Không tạo/trust certificate hay bỏ kiểm tra TLS chỉ để chạy smoke.

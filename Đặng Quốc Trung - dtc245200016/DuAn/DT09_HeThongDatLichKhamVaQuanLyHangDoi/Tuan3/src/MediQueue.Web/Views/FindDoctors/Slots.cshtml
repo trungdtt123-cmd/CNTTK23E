@@ -1,10 +1,10 @@
 @model MediQueue.Web.Models.ViewModels.Discovery.DoctorSlotsViewModel
 @{
-    Layout = "_DashboardLayout";
+    Layout = "_Layout";
     ViewData["Title"] = "Lịch khám của bác sĩ";
     var data = Model.Results;
 }
-<div class="dashboard-page discovery-page">
+<div class="container app-container dashboard-page discovery-page public-discovery">
     <header class="dashboard-page-heading"><div><span class="eyebrow">Lịch khám</span><h1>@data.DoctorName</h1><p>@data.DepartmentName · Xem khung giờ và số chỗ còn lại.</p></div><a asp-action="Index" asp-route-keyword="@Context.Request.Query["keyword"]" asp-route-departmentId="@Context.Request.Query["departmentId"]" asp-route-roomId="@Context.Request.Query["roomId"]" asp-route-hasAvailability="@Context.Request.Query["hasAvailability"]" asp-route-page="@Context.Request.Query["searchPage"]" class="btn btn-ghost">Tìm bác sĩ khác</a></header>
     <section class="discovery-panel"><form asp-action="Slots" asp-route-id="@data.DoctorId" method="get" class="discovery-filters">
         <label>Ngày khám<input type="date" name="date" value="@(Model.Query.Date ?? data.FromDate).ToString("yyyy-MM-dd")" /></label>
@@ -22,7 +22,7 @@
                 <p>@slot.RoomName @if (!string.IsNullOrWhiteSpace(slot.RoomLocation)) { <span>· @slot.RoomLocation</span> }</p>
                 <p>Đã đặt @slot.BookedCount / @slot.Capacity · Còn @slot.RemainingCapacity chỗ</p>
                 <span class="status-badge @(slot.IsAvailable ? "is-active" : "is-inactive")">@(slot.IsAvailable ? "Còn chỗ" : slot.RemainingCapacity == 0 ? "Đã đầy" : "Không thể đặt")</span>
-                @if (slot.IsAvailable) { <a asp-controller="Appointments" asp-action="Confirm" asp-route-slotId="@slot.TimeSlotId" class="btn btn-primary">Đặt lịch khám</a> }
+                @if (slot.IsAvailable) { <a asp-controller="Appointments" asp-action="Confirm" asp-route-slotId="@slot.TimeSlotId" asp-route-doctorId="@data.DoctorId" asp-route-date="@slot.AppointmentDate.ToString("yyyy-MM-dd")" class="btn btn-primary">Đặt lịch khám</a> }
                 @if(slot.HasCapacityInvariantViolation){<p class="text-danger">Dữ liệu sức chứa cần được kiểm tra.</p>}
             </article>
         }

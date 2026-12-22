@@ -9,6 +9,7 @@ public static class RealtimeGroups
 {
     public static string Queue(Guid doctorId, DateOnly date) => $"queue:{doctorId:D}:{date:yyyy-MM-dd}";
     public static string Appointment(Guid id) => $"appointment:{id:D}";
+    public const string StaffOperations = "staff:operations";
 }
 
 public sealed record RealtimeSubscription(string ConnectionId, string Group, string Token,
@@ -32,6 +33,18 @@ public sealed class RealtimeSubscriptions
 public sealed class QueueHub(BackendAuthorizationClient backend, RealtimeSubscriptions subscriptions) : Hub
 {
     private string Token => Context.GetHttpContext()?.Request.Headers.Authorization.ToString()[7..].Trim() ?? "";
+
+    public async Task SubscribeStaffOperations()
+    {
+        if (!Context.User!.IsInRole("Admin") && !Context.User.IsInRole("Receptionist"))
+            throw new HubException("Không được phép theo dõi hoạt động chung.");
+        var profile = await backend.ProfileAsync(Token, Context.ConnectionAborted);
+        if (profile?.Role is not ("Admin" or "Receptionist"))
+            throw new HubException("Không được phép theo dõi hoạt động chung.");
+        if (subscriptions.ForGroup(RealtimeGroups.StaffOperations).Any(x => x.ConnectionId == Context.ConnectionId)) return;
+        await Groups.AddToGroupAsync(Context.ConnectionId, RealtimeGroups.StaffOperations, Context.ConnectionAborted);
+        subscriptions.Add(new(Context.ConnectionId, RealtimeGroups.StaffOperations, Token, null, null, null));
+    }
 
     public async Task SubscribeQueue(Guid doctorId, string date)
     {
@@ -66,11 +79,8 @@ public sealed class QueueHub(BackendAuthorizationClient backend, RealtimeSubscri
             throw new HubException("Không được phép theo dõi lịch khám này.");
         string group = RealtimeGroups.Appointment(appointmentId);
         if (subscriptions.ForGroup(group).Count(x => x.ConnectionId == Context.ConnectionId) > 0) return;
-        foreach (var old in subscriptions.ForConnection(Context.ConnectionId).Where(x => x.AppointmentId.HasValue))
-        {
-            subscriptions.Remove(Context.ConnectionId, old.Group);
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, old.Group, Context.ConnectionAborted);
-        }
+        if (subscriptions.ForConnection(Context.ConnectionId).Count(x => x.AppointmentId.HasValue) >= 10)
+            throw new HubException("Đã đạt giới hạn lịch khám theo dõi trực tiếp.");
         await Groups.AddToGroupAsync(Context.ConnectionId, group, Context.ConnectionAborted);
         subscriptions.Add(new(Context.ConnectionId, group, Token, null, null, appointmentId));
     }
@@ -99,11 +109,16 @@ public sealed class RealtimeDispatcher(IHubContext<QueueHub> hub, RealtimeSubscr
     public async Task QueueChangedAsync(QueueChangedEvent message, CancellationToken ct)
     {
         string[] groups = [RealtimeGroups.Queue(message.DoctorId, message.ServiceDate),
-            RealtimeGroups.Appointment(message.AppointmentId)];
+            RealtimeGroups.Appointment(message.AppointmentId), RealtimeGroups.StaffOperations];
         foreach (RealtimeSubscription subscriber in groups.SelectMany(subscriptions.ForGroup)
             .DistinctBy(x => x.ConnectionId))
         {
             if (!await IsCurrentAsync(subscriber, ct)) continue;
+            if (subscriber.Group == RealtimeGroups.StaffOperations)
+            {
+                await hub.Clients.Client(subscriber.ConnectionId).SendAsync("OperationsChanged", ct);
+                continue;
+            }
             await hub.Clients.Client(subscriber.ConnectionId).SendAsync("QueueChanged",
                 new
                 {
@@ -119,9 +134,16 @@ public sealed class RealtimeDispatcher(IHubContext<QueueHub> hub, RealtimeSubscr
     public async Task AppointmentCancelledAsync(AppointmentCancelledEvent message, CancellationToken ct)
     {
         foreach (RealtimeSubscription subscriber in subscriptions.ForGroup(
-            RealtimeGroups.Appointment(message.AppointmentId)))
+            RealtimeGroups.Appointment(message.AppointmentId)).Concat(
+                subscriptions.ForGroup(RealtimeGroups.Queue(message.DoctorId, message.ServiceDate))).Concat(
+                subscriptions.ForGroup(RealtimeGroups.StaffOperations)).DistinctBy(x => x.ConnectionId))
         {
             if (!await IsCurrentAsync(subscriber, ct)) continue;
+            if (subscriber.Group != RealtimeGroups.Appointment(message.AppointmentId))
+            {
+                await hub.Clients.Client(subscriber.ConnectionId).SendAsync("OperationsChanged", ct);
+                continue;
+            }
             await hub.Clients.Client(subscriber.ConnectionId).SendAsync("AppointmentCancelled",
                 new { message.AppointmentId, message.OccurredAtUtc }, ct);
         }
@@ -130,7 +152,9 @@ public sealed class RealtimeDispatcher(IHubContext<QueueHub> hub, RealtimeSubscr
     private async Task<bool> IsCurrentAsync(RealtimeSubscription subscriber, CancellationToken ct)
     {
         var profile = await backend.ProfileAsync(subscriber.Token, ct);
-        bool allowed = profile is not null && (subscriber.AppointmentId is Guid appointmentId
+        bool allowed = profile is not null && (subscriber.Group == RealtimeGroups.StaffOperations
+            ? profile.Role is "Admin" or "Receptionist"
+            : subscriber.AppointmentId is Guid appointmentId
             ? profile.Role == "Patient" &&
                 await backend.AppointmentAsync(subscriber.Token, appointmentId, ct) is not null
             : subscriber.DoctorId is Guid doctorId && subscriber.ServiceDate is DateOnly date &&

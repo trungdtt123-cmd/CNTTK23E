@@ -6,6 +6,38 @@ namespace MediQueue.IntegrationTests.Web;
 
 public sealed class FakeDashboardApiClient : IDashboardApiClient
 {
+    public bool SummaryUnavailable { get; set; }
+    public bool ActivityUnavailable { get; set; }
+    public int AppointmentBadge { get; set; }
+    public int QueueBadge { get; set; }
+    public DoctorDailyActivityPage? ActivityOverride { get; set; }
+    public OperationalSummary? SummaryOverride { get; set; }
+    public DateOnly? LastSummaryDate { get; private set; }
+    public DateOnly? LastActivityDate { get; private set; }
+    public Task<ApiClientResult<OperationalSummary>> GetOperationalSummaryAsync(string accessToken,
+        DateOnly? date, CancellationToken cancellationToken)
+    {
+        LastSummaryDate = date;
+        if (SummaryUnavailable) return Task.FromResult(ApiClientResult<OperationalSummary>.Failure(ApiProblem.Unavailable()));
+        string role = accessToken.Split('|').LastOrDefault() ?? "Patient";
+        return Task.FromResult(ApiClientResult<OperationalSummary>.Success(SummaryOverride is { } value
+            ? value with { ServiceDate = date ?? value.ServiceDate, Role = role }
+            : new(role,
+            date ?? new DateOnly(2026, 12, 22), DateTimeOffset.UtcNow, AppointmentBadge, QueueBadge, null,
+            0, 0, 0, 0, 0, 0, 0, 0, 0)));
+    }
+
+    public Task<ApiClientResult<DoctorDailyActivityPage>> GetDoctorActivityAsync(string accessToken,
+        DateOnly date, int page, CancellationToken cancellationToken)
+    {
+        LastActivityDate = date;
+        if (ActivityUnavailable) return Task.FromResult(
+            ApiClientResult<DoctorDailyActivityPage>.Failure(ApiProblem.Unavailable()));
+        return Task.FromResult(ApiClientResult<DoctorDailyActivityPage>.Success(
+            ActivityOverride is { } value ? value with { ServiceDate = date, Page = page } :
+                new([], 0, page, 12, date)));
+    }
+
     public Task<ApiClientResult<DashboardResponse>> GetDashboardAsync(
         string accessToken,
         CancellationToken cancellationToken)
@@ -28,6 +60,14 @@ public sealed class FakeDashboardApiClient : IDashboardApiClient
         if (scenario == "dashboardunavailable")
         {
             return Task.FromResult(ApiClientResult<DashboardResponse>.Failure(ApiProblem.Unavailable()));
+        }
+        if (scenario == "dashboard500")
+        {
+            return Task.FromResult(ApiClientResult<DashboardResponse>.Failure(new ApiProblem(
+                HttpStatusCode.InternalServerError,
+                "An error occurred while processing your request.",
+                "Internal exception details must stay on the server.",
+                new Dictionary<string, string[]>())));
         }
         DashboardAccountSummary account = new(
             $"Tài khoản {role}",

@@ -9,6 +9,7 @@ namespace MediQueue.Appointment.Api.Controllers;
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class QueuesController(IQueueQueryService service, IQueueCommandService commands) : ControllerBase
 {
+    // Chức năng: Gọi bệnh nhân tiếp theo của bác sĩ.
     [HttpPost("{doctorId:guid}/call-next"), Authorize(Roles = SystemRoles.Doctor)]
     public async Task<IActionResult> CallNext(Guid doctorId,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
@@ -22,6 +23,7 @@ public sealed class QueuesController(IQueueQueryService service, IQueueCommandSe
             type: result.Error.Code is null ? null : $"urn:mediqueue:problem:{result.Error.Code}");
     }
 
+    // Chức năng: Lấy danh sách bác sĩ để theo dõi hàng đợi.
     [HttpGet("doctors"), Authorize(Roles = "Doctor,Receptionist,Admin")]
     public async Task<IActionResult> Doctors(CancellationToken ct)
     {
@@ -30,6 +32,7 @@ public sealed class QueuesController(IQueueQueryService service, IQueueCommandSe
             title: result.Error.Title, detail: result.Error.Detail);
     }
 
+    // Chức năng: Lấy trạng thái hàng đợi của bác sĩ theo ngày.
     [HttpGet("{doctorId:guid}")]
     public async Task<IActionResult> Get(Guid doctorId, [FromQuery] string? date,
         [FromQuery] Guid? appointmentId, CancellationToken ct)

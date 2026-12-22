@@ -6,10 +6,11 @@
 <div class="auth-heading">
     <span class="eyebrow">Dành cho bệnh nhân</span>
     <h2>Tạo hồ sơ chăm sóc</h2>
-    <p>Điền thông tin cơ bản để bắt đầu. Tài khoản Bác sĩ, Lễ tân và Quản trị viên do hệ thống cấp.</p>
+    <p>@(Model.ReturnUrl is null ? "Điền thông tin cơ bản để bắt đầu. Tài khoản Bác sĩ, Lễ tân và Quản trị viên do hệ thống cấp." : "Tạo tài khoản bệnh nhân, sau đó đăng nhập để tiếp tục khung giờ đã chọn.")</p>
 </div>
 <form asp-action="Register" method="post" class="app-form" data-secure-form novalidate>
     @Html.AntiForgeryToken()
+    <input asp-for="ReturnUrl" type="hidden" />
     <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
     <div class="field-grid">
         <div class="field-group field-grid__full">
@@ -50,4 +51,4 @@
     <button class="btn btn-primary btn-lg w-100" type="submit" data-submit-button><span data-button-label>Tạo tài khoản bệnh nhân</span><span class="button-spinner" aria-hidden="true"></span></button>
     <partial name="_FormStatus" />
 </form>
-<div class="auth-alternate"><span>Đã có tài khoản?</span><a asp-action="Login">Đăng nhập</a></div>
+<div class="auth-alternate"><span>Đã có tài khoản?</span><a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Đăng nhập</a></div>

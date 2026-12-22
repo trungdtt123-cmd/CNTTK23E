@@ -3,10 +3,11 @@
     Layout = "_DashboardLayout";
     ViewData["Title"] = "Tra cứu hàng đợi";
     var queue = Model.Summary;
+    string callNextKey = (Model.CallNextRetryKey ?? Guid.NewGuid()).ToString("D");
 }
-<div class="dashboard-page discovery-page" id="realtime-region" data-realtime-kind="queue" data-doctor-id="@queue?.DoctorId" data-service-date="@queue?.ServiceDate.ToString("yyyy-MM-dd")" data-queue-version="@(queue?.Version ?? 0)">
+<div class="dashboard-page discovery-page staff-page" id="realtime-region" data-realtime-kind="queue" data-doctor-id="@queue?.DoctorId" data-service-date="@queue?.ServiceDate.ToString("yyyy-MM-dd")" data-queue-version="@(queue?.Version ?? 0)">
     <header class="dashboard-page-heading"><div><span class="eyebrow">Hàng đợi khám</span><h1>Tra cứu hàng đợi</h1><p>Theo dõi số đang phục vụ và các lượt chờ theo ngày khám. @if (queue is not null) { <small data-realtime-status aria-live="polite">Đang kết nối…</small> }</p></div></header>
-    <section class="discovery-panel booking-panel">
+    <section class="discovery-panel queue-workspace-panel">
         <form method="get" asp-action="Index" id="queue-filter-form" class="row g-3 align-items-end mb-4">
             @if (User.IsInRole("Doctor"))
             {
@@ -30,6 +31,7 @@
         }
         else
         {
+            @if (Model.CallNextRetryKey.HasValue && queue.ServingCount == 0) { <div class="alert alert-warning" role="alert">Chưa xác minh được kết quả gọi lượt trước đó. Hãy xem snapshot hàng đợi hiện tại trước khi thử lại; nếu thử lại, hệ thống dùng cùng mã yêu cầu.</div> }
             <div class="d-flex flex-wrap gap-3 align-items-start mb-4"><div><h2 class="h5 mb-1">@queue.DoctorName</h2><p class="text-muted mb-0">@queue.DepartmentName · @queue.ServiceDate.ToString("dd/MM/yyyy")</p></div><small class="ms-auto text-muted">Cập nhật lúc @queue.SnapshotAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm:ss")</small></div>
             <div class="row g-3 mb-4">
                 <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Đang phục vụ</small><strong class="d-block fs-2">@(queue.CurrentServingNumber?.ToString("D3") ?? "—")</strong></div></div>
@@ -37,7 +39,7 @@
                 <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Đã hoàn thành</small><strong class="d-block fs-2">@queue.CompletedCount</strong></div></div>
                 <div class="col-sm-6 col-lg-3"><div class="border rounded-4 p-3 h-100"><small>Số cuối đã cấp</small><strong class="d-block fs-2">@(queue.LastIssuedNumber > 0 ? queue.LastIssuedNumber.ToString("D3") : "—")</strong></div></div>
             </div>
-            <p class="text-muted">Đã có mặt và đang chờ: <strong>@queue.CheckedInCount</strong> · Vắng mặt: <strong>@queue.NoShowCount</strong> · Phiên bản hàng đợi: @queue.Version</p>
+            <p class="text-muted">Đã tiếp nhận và đang chờ: <strong>@queue.CheckedInCount</strong> · Vắng mặt: <strong>@queue.NoShowCount</strong> · Đã hủy: <strong>@queue.CancelledCount</strong></p>
             @if (User.IsInRole("Doctor"))
             {
                 var serving = queue.Tickets.SingleOrDefault(t => t.Status == "Serving");
@@ -48,7 +50,7 @@
                 }
                 else
                 {
-                    <form asp-action="CallNext" method="post" class="mb-4" data-queue-command>@Html.AntiForgeryToken()<input type="hidden" name="doctorId" value="@queue.DoctorId" /><input type="hidden" name="date" value="@queue.ServiceDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="idempotencyKey" value="@Guid.NewGuid()" /><button type="submit" class="btn btn-primary" disabled="@(!queue.CanCallNext)">Gọi bệnh nhân tiếp theo</button>@if (!queue.CanCallNext) { <span class="text-muted ms-2">Hiện chưa có bệnh nhân đã đến và đủ điều kiện để gọi.</span> }</form>
+                    <div class="queue-serving-empty mb-4"><h3 class="h5">Lượt đang khám</h3><p>Hiện chưa có bệnh nhân đang được khám.</p><form asp-action="CallNext" method="post" data-queue-command>@Html.AntiForgeryToken()<input type="hidden" name="doctorId" value="@queue.DoctorId" /><input type="hidden" name="date" value="@queue.ServiceDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="idempotencyKey" value="@callNextKey" /><button type="submit" class="btn btn-primary" disabled="@(!queue.CanCallNext)">Gọi bệnh nhân tiếp theo</button>@if (!queue.CanCallNext) { <span class="text-muted ms-2">Hiện chưa có bệnh nhân đã đến và đủ điều kiện để gọi.</span> }</form></div>
                 }
             }
             @if (queue.Tickets.Count == 0)
@@ -57,18 +59,32 @@
             }
             else
             {
-                <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Số</th>@if (!User.IsInRole("Admin")) { <th>Bệnh nhân</th> }<th>Giờ hẹn</th><th>Phòng khám</th><th>Trạng thái</th><th>Tiếp nhận</th>@if (!User.IsInRole("Admin")) { <th>Thao tác</th> }</tr></thead><tbody>
-                    @foreach (var ticket in queue.Tickets)
+                <h3 class="h5 mb-3">Danh sách lượt khám</h3>
+                <div class="table-responsive queue-ticket-table"><table class="table align-middle"><thead><tr><th>Số</th>@if (!User.IsInRole("Admin")) { <th>Bệnh nhân</th> }<th>Giờ hẹn</th><th>Phòng khám</th><th>Trạng thái</th><th>Tiếp nhận</th>@if (!User.IsInRole("Admin")) { <th>Thao tác</th> }</tr></thead><tbody>
+                    @foreach (var group in new[] { (Title: "Đang chờ tiếp nhận hoặc gọi lượt", Statuses: new[] { "Waiting" }), (Title: "Đang khám", Statuses: new[] { "Serving" }), (Title: "Lượt đã kết thúc", Statuses: new[] { "Completed", "NoShow", "Cancelled" }) })
                     {
-                        string label = ticket.Status switch { "Waiting" => "Đang chờ", "Serving" => "Đang phục vụ", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => ticket.Status };
-                        <tr><td><strong>@ticket.QueueNumber.ToString("D3")</strong></td>@if (!User.IsInRole("Admin")) { <td>@ticket.PatientName</td> }<td>@ticket.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</td><td>@ticket.RoomName</td><td>@label</td><td>@(ticket.CheckedInAtUtc.HasValue ? "Đã đến" : "Chưa đến")</td>@if (!User.IsInRole("Admin")) { <td>@if (User.IsInRole("Receptionist") && ticket.CanCheckIn && ticket.AppointmentId.HasValue) { <a asp-controller="Appointments" asp-action="Details" asp-route-id="@ticket.AppointmentId" class="btn btn-sm btn-outline-primary">Tiếp nhận</a> } @if (User.IsInRole("Doctor") && ticket.CanMarkNoShow) { <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#noShow-@ticket.TicketId">Vắng mặt</button> }</td> }</tr>
+                        var groupedTickets = queue.Tickets.Where(ticket => group.Statuses.Contains(ticket.Status)).ToArray();
+                        if (groupedTickets.Length == 0) continue;
+                        <tr class="queue-group-row"><th colspan="@(User.IsInRole("Admin") ? 5 : 7)" scope="rowgroup">@group.Title · @groupedTickets.Length</th></tr>
+                        @foreach (var ticket in groupedTickets)
+                        {
+                            string label = ticket.Status switch { "Waiting" => "Đang chờ", "Serving" => "Đang phục vụ", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => ticket.Status };
+                            <tr><td><strong>@ticket.QueueNumber.ToString("D3")</strong></td>@if (!User.IsInRole("Admin")) { <td>@ticket.PatientName</td> }<td>@ticket.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</td><td>@ticket.RoomName</td><td>@label</td><td>@(ticket.CheckedInAtUtc.HasValue ? "Đã tiếp nhận" : ticket.Status == "Waiting" ? "Chưa đến" : "—")</td>@if (!User.IsInRole("Admin")) { <td>@if (User.IsInRole("Receptionist") && ticket.CanCheckIn && ticket.AppointmentId.HasValue) { <a asp-controller="Appointments" asp-action="Details" asp-route-id="@ticket.AppointmentId" class="btn btn-sm btn-outline-primary">Tiếp nhận</a> } @if (User.IsInRole("Doctor") && ticket.CanMarkNoShow) { <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#noShow-@ticket.TicketId">Vắng mặt</button> }</td> }</tr>
+                        }
                     }
                 </tbody></table></div>
+                <div class="staff-queue-mobile">
+                    @foreach (var ticket in queue.Tickets)
+                    {
+                        string ticketStatus = ticket.Status switch { "Waiting" => "Đang chờ", "Serving" => "Đang khám", "Completed" => "Đã hoàn thành", "Cancelled" => "Đã hủy", "NoShow" => "Vắng mặt", _ => ticket.Status };
+                        <article class="patient-appointment-card"><div><strong>Số @ticket.QueueNumber.ToString("D3")</strong><span class="status-badge">@ticketStatus</span></div>@if (!User.IsInRole("Admin")) { <p>Bệnh nhân: @ticket.PatientName</p> }<p>@ticket.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm") · @ticket.RoomName</p><p>@(ticket.CheckedInAtUtc.HasValue ? "Đã tiếp nhận" : ticket.Status == "Waiting" ? "Chưa đến" : "")</p>@if (User.IsInRole("Receptionist") && ticket.CanCheckIn && ticket.AppointmentId.HasValue) { <a asp-controller="Appointments" asp-action="Details" asp-route-id="@ticket.AppointmentId" class="btn btn-sm btn-outline-primary">Tiếp nhận</a> }@if (User.IsInRole("Doctor") && ticket.CanMarkNoShow) { <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#noShow-@ticket.TicketId">Vắng mặt</button> }</article>
+                    }
+                </div>
                 @if (User.IsInRole("Doctor"))
                 {
                     @foreach (var ticket in queue.Tickets.Where(t => t.CanMarkNoShow && t.TicketId.HasValue))
                     {
-                        <div class="modal fade" id="noShow-@ticket.TicketId" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5">Xác nhận bệnh nhân vắng mặt</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">@ticket.PatientName · số @ticket.QueueNumber.ToString("D3") · giờ hẹn @ticket.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm"). Lượt sẽ kết thúc và không được gọi lại trong phiên bản này.</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Quay lại</button><form asp-action="NoShow" method="post" data-queue-command>@Html.AntiForgeryToken()<input type="hidden" name="doctorId" value="@queue.DoctorId" /><input type="hidden" name="date" value="@queue.ServiceDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="ticketId" value="@ticket.TicketId" /><button type="submit" class="btn btn-danger">Xác nhận vắng mặt</button></form></div></div></div></div>
+                        <div class="modal fade" id="noShow-@ticket.TicketId" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5">Xác nhận bệnh nhân vắng mặt</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">@ticket.PatientName · số @ticket.QueueNumber.ToString("D3") · giờ hẹn @ticket.StartAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm"). Đây là xác nhận vắng mặt, không phải hủy lịch. Số đã cấp không được dùng lại và lượt không được gọi lại trong phiên bản này.</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Quay lại</button><form asp-action="NoShow" method="post" data-queue-command>@Html.AntiForgeryToken()<input type="hidden" name="doctorId" value="@queue.DoctorId" /><input type="hidden" name="date" value="@queue.ServiceDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="ticketId" value="@ticket.TicketId" /><button type="submit" class="btn btn-danger">Xác nhận vắng mặt</button></form></div></div></div></div>
                     }
                 }
             }

@@ -71,6 +71,73 @@ public sealed partial class DashboardWebFlowTests : IClassFixture<MediQueueWebFa
     }
 
     [Fact]
+    public async Task Patient_dashboard_displays_two_distinct_appointments_and_direct_all_link()
+    {
+        Guid secondId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        factory.BookingApi.ExtraAppointments = [new(secondId, Guid.NewGuid(), "Bác sĩ Bình",
+            "Tim mạch", "Phòng 202", Guid.NewGuid(), new(2027, 1, 5), new(9, 0), new(9, 30),
+            "PendingNumber", null)];
+        try
+        {
+            using HttpClient client = CreateClient();
+            await LoginAsync(client, "patient@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await client.GetAsync("/dashboard"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains($"data-dashboard-appointment=\"{FakeAppointmentBookingApiClient.AppointmentId:D}\"", html);
+            Assert.Contains($"data-dashboard-appointment=\"{secondId:D}\"", html);
+            Assert.Contains($"/my-appointments/{FakeAppointmentBookingApiClient.AppointmentId:D}", html);
+            Assert.Contains($"/my-appointments/{secondId:D}", html);
+            Assert.Contains("Bác sĩ An", html);
+            Assert.Contains("Bác sĩ Bình", html);
+            Assert.Contains("href=\"/my-appointments\"", html);
+            Assert.Contains("dashboard-appointments.js", html);
+        }
+        finally { factory.BookingApi.ExtraAppointments = []; }
+    }
+
+    [Fact]
+    public async Task Patient_dashboard_paginates_large_attention_list()
+    {
+        factory.BookingApi.ExtraAppointments = Enumerable.Range(1, 11).Select(i =>
+            new MediQueue.Contracts.Appointments.AppointmentBookingResponse(Guid.NewGuid(), Guid.NewGuid(),
+                $"Bác sĩ {i}", "Nội khoa", "Phòng 101", Guid.NewGuid(), new(2027, 1, 5),
+                new(8, 0), new(8, 30), "Waiting", i)).ToArray();
+        try
+        {
+            using HttpClient client = CreateClient();
+            await LoginAsync(client, "patient@mediqueue.test");
+            string first = await (await client.GetAsync("/dashboard")).Content.ReadAsStringAsync();
+            string second = await (await client.GetAsync("/dashboard?page=2")).Content.ReadAsStringAsync();
+            Assert.Equal(10, Regex.Matches(first, "data-dashboard-appointment=").Count);
+            Assert.Equal(2, Regex.Matches(second, "data-dashboard-appointment=").Count);
+            Assert.Contains("/dashboard?page=2", first);
+            Assert.Contains("Trang 2 / 2", second);
+        }
+        finally { factory.BookingApi.ExtraAppointments = []; }
+    }
+
+    [Fact]
+    public async Task Badge_summary_uses_authenticated_role_and_returns_confirmed_counts()
+    {
+        factory.DashboardApi.AppointmentBadge = 2;
+        factory.DashboardApi.QueueBadge = 1;
+        try
+        {
+            using HttpClient anonymous = CreateClient();
+            Assert.Equal(HttpStatusCode.Redirect,
+                (await anonymous.GetAsync("/dashboard/operational-summary")).StatusCode);
+            using HttpClient patient = CreateClient();
+            await LoginAsync(patient, "patient@mediqueue.test");
+            string json = await (await patient.GetAsync("/dashboard/operational-summary"))
+                .Content.ReadAsStringAsync();
+            Assert.Contains("\"role\":\"Patient\"", json);
+            Assert.Contains("\"appointmentBadge\":2", json);
+            Assert.Contains("\"queueBadge\":1", json);
+        }
+        finally { factory.DashboardApi.AppointmentBadge = 0; factory.DashboardApi.QueueBadge = 0; }
+    }
+
+    [Fact]
     public async Task Patient_dashboard_has_empty_and_api_error_states()
     {
         using HttpClient client = CreateClient();
@@ -79,7 +146,7 @@ public sealed partial class DashboardWebFlowTests : IClassFixture<MediQueueWebFa
         try
         {
             string empty = await (await client.GetAsync("/dashboard")).Content.ReadAsStringAsync();
-            Assert.Contains("Chưa có lịch khám sắp tới", empty);
+            Assert.Contains("Bạn chưa có lịch khám sắp tới", empty);
         }
         finally { factory.BookingApi.NoAppointments = false; }
         factory.BookingApi.ListUnavailable = true;
@@ -87,9 +154,156 @@ public sealed partial class DashboardWebFlowTests : IClassFixture<MediQueueWebFa
         {
             string unavailable = await (await client.GetAsync("/dashboard")).Content.ReadAsStringAsync();
             Assert.Contains("Chưa tải đủ thông tin lịch khám", unavailable);
-            Assert.DoesNotContain("Chưa có lịch khám sắp tới", unavailable);
+            Assert.DoesNotContain("Bạn chưa có lịch khám sắp tới", unavailable);
         }
         finally { factory.BookingApi.ListUnavailable = false; }
+    }
+
+    [Fact]
+    public async Task Staff_dashboards_use_scoped_read_models_without_fake_counts()
+    {
+        using HttpClient doctor = CreateClient();
+        await LoginAsync(doctor, "doctor@mediqueue.test");
+        string doctorHtml = WebUtility.HtmlDecode(await (await doctor.GetAsync("/dashboard"))
+            .Content.ReadAsStringAsync());
+        Assert.Contains("Đã tiếp nhận, đang chờ", doctorHtml);
+        Assert.Contains("Tập con của lượt đang chờ", doctorHtml);
+        Assert.Contains("Tổng lịch hẹn ngày", doctorHtml);
+        Assert.Contains("Phòng 101", doctorHtml);
+        Assert.Contains("/queue-overview", doctorHtml);
+        using HttpClient receptionist = CreateClient();
+        await LoginAsync(receptionist, "receptionist@mediqueue.test");
+        string receptionistHtml = WebUtility.HtmlDecode(await (await receptionist.GetAsync("/dashboard"))
+            .Content.ReadAsStringAsync());
+        Assert.Contains("Tổng lịch hẹn", receptionistHtml);
+        Assert.Contains("/my-appointments", receptionistHtml);
+        Assert.Contains("Mọi trạng thái", receptionistHtml);
+        Assert.Contains("Bệnh nhân cần tiếp nhận", receptionistHtml);
+        Assert.Contains("Hàng đợi theo bác sĩ", receptionistHtml);
+        Assert.Contains("name=\"date\" type=\"date\"", receptionistHtml);
+        Assert.Contains("<strong>0</strong>", receptionistHtml);
+        using HttpClient admin = CreateClient();
+        await LoginAsync(admin, "admin@mediqueue.test");
+        string adminHtml = WebUtility.HtmlDecode(await (await admin.GetAsync("/dashboard"))
+            .Content.ReadAsStringAsync());
+        Assert.Contains("Phân bố trạng thái lịch hẹn", adminHtml);
+        Assert.Contains("Tài nguyên toàn hệ thống", adminHtml);
+        Assert.Contains("Tổng hợp theo bác sĩ", adminHtml);
+        Assert.DoesNotContain(FakeAccountApiClient.SecretToken, doctorHtml + receptionistHtml + adminHtml);
+    }
+
+    [Fact]
+    public async Task Receptionist_selected_date_scopes_summary_list_and_doctor_activity()
+    {
+        DateOnly date = new(2027, 1, 4);
+        factory.BookingApi.StatusOverride = "Waiting";
+        factory.BookingApi.QueueNumberOverride = 7;
+        factory.DashboardApi.ActivityOverride = new([new(Guid.NewGuid(), "Bác sĩ An", "Nội khoa",
+            "Phòng 101", null, 1, 1, 0, 0, 0, 1, 0, 0)], 1, 1, 12, date);
+        try
+        {
+            using HttpClient receptionist = CreateClient();
+            await LoginAsync(receptionist, "receptionist@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await receptionist.GetAsync("/dashboard?date=2027-01-04"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("value=\"2027-01-04\"", html);
+            Assert.Contains("Nguyễn An", html);
+            Assert.Contains("007", html);
+            Assert.Contains("Hàng đợi theo bác sĩ", html);
+            Assert.Contains("/queue-overview?doctorId=", html);
+            Assert.DoesNotContain("Xem và tiếp nhận", html);
+            Assert.Equal(date, factory.DashboardApi.LastSummaryDate);
+            Assert.Equal(date, factory.DashboardApi.LastActivityDate);
+            Assert.Equal(date, factory.BookingApi.LastQuery?.From);
+            Assert.Equal(date, factory.BookingApi.LastQuery?.To);
+            Assert.Equal(date, factory.BookingApi.LastCheckInQuery?.From);
+            Assert.Equal(date, factory.BookingApi.LastCheckInQuery?.To);
+        }
+        finally
+        {
+            factory.BookingApi.StatusOverride = null;
+            factory.BookingApi.QueueNumberOverride = null;
+            factory.DashboardApi.ActivityOverride = null;
+        }
+    }
+
+    [Fact]
+    public async Task Admin_state_chart_reconciles_all_appointment_statuses_without_patient_names()
+    {
+        DateOnly date = new(2027, 1, 4);
+        factory.DashboardApi.SummaryOverride = new("Admin", date, DateTimeOffset.UtcNow,
+            0, 0, null, 7, 1, 2, 1, 1, 1, 1, 1, 0);
+        factory.DashboardApi.ActivityOverride = new([new(Guid.NewGuid(), "Bác sĩ An", "Nội khoa",
+            null, null, 7, 2, 1, 1, 1, 2, 1, 1)], 1, 1, 12, date);
+        try
+        {
+            using HttpClient admin = CreateClient();
+            await LoginAsync(admin, "admin@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await admin.GetAsync("/dashboard?date=2027-01-04"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Phân bố trạng thái lịch hẹn", html);
+            Assert.Contains("staff-state-chart__row", html);
+            Assert.Contains("Tổng hợp theo bác sĩ", html);
+            Assert.Contains("Bác sĩ An", html);
+            int doctorSectionStart = html.IndexOf("id=\"admin-doctors-title\"", StringComparison.Ordinal);
+            Assert.True(doctorSectionStart >= 0);
+            int doctorSectionEnd = html.IndexOf("</section>", doctorSectionStart, StringComparison.Ordinal);
+            Assert.True(doctorSectionEnd > doctorSectionStart);
+            Assert.DoesNotContain("Nguyễn An", html[doctorSectionStart..doctorSectionEnd]);
+            Assert.DoesNotContain("Tiếp nhận</a>", html);
+            Assert.DoesNotContain("Số liệu trạng thái chưa đồng nhất", html);
+        }
+        finally { factory.DashboardApi.SummaryOverride = null; factory.DashboardApi.ActivityOverride = null; }
+    }
+
+    [Fact]
+    public async Task Admin_dashboard_keeps_resource_area_when_activity_api_fails()
+    {
+        factory.DashboardApi.ActivityUnavailable = true;
+        try
+        {
+            using HttpClient admin = CreateClient();
+            await LoginAsync(admin, "admin@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await admin.GetAsync("/dashboard"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Chưa thể tải hoạt động theo bác sĩ", html);
+            Assert.Contains("Tài nguyên toàn hệ thống", html);
+            Assert.Contains("Chưa có lịch hẹn trong ngày này", html);
+            Assert.DoesNotContain("staff-state-chart__row", html);
+        }
+        finally { factory.DashboardApi.ActivityUnavailable = false; }
+    }
+
+    [Fact]
+    public async Task Staff_dashboard_reports_appointment_query_failure_without_zero()
+    {
+        factory.DashboardApi.SummaryUnavailable = true;
+        try
+        {
+            using HttpClient receptionist = CreateClient();
+            await LoginAsync(receptionist, "receptionist@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await receptionist.GetAsync("/dashboard"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Chưa tải được số lịch hẹn hôm nay", html);
+            Assert.Contains("<strong>—</strong>", html);
+        }
+        finally { factory.DashboardApi.SummaryUnavailable = false; }
+    }
+
+    [Fact]
+    public async Task Doctor_dashboard_reports_queue_failure_without_queue_statistics()
+    {
+        factory.QueueApi.Unavailable = true;
+        try
+        {
+            using HttpClient doctor = CreateClient();
+            await LoginAsync(doctor, "doctor@mediqueue.test");
+            string html = WebUtility.HtmlDecode(await (await doctor.GetAsync("/dashboard"))
+                .Content.ReadAsStringAsync());
+            Assert.Contains("Chưa tải được hàng đợi hôm nay", html);
+            Assert.DoesNotContain("Đã tiếp nhận, đang chờ", html);
+        }
+        finally { factory.QueueApi.Unavailable = false; }
     }
 
     [Theory]
@@ -159,6 +373,22 @@ public sealed partial class DashboardWebFlowTests : IClassFixture<MediQueueWebFa
         string html = WebUtility.HtmlDecode(await dashboard.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
         Assert.Contains("Chưa thể kết nối Dashboard", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Dashboard_api_error_renders_vietnamese_message_without_server_details()
+    {
+        using HttpClient client = CreateClient();
+        using HttpResponseMessage login = await LoginAsync(client, "dashboard500@mediqueue.test");
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+
+        using HttpResponseMessage dashboard = await client.GetAsync("/dashboard");
+        string html = WebUtility.HtmlDecode(await dashboard.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+        Assert.Contains("Chưa thể tải Dashboard", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("An error occurred", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Internal exception details", html, StringComparison.Ordinal);
         Assert.DoesNotContain(FakeAccountApiClient.SecretToken, html, StringComparison.Ordinal);
     }
 

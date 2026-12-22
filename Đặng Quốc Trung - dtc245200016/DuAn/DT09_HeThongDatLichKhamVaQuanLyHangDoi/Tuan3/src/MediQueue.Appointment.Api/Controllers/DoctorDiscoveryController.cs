@@ -11,11 +11,13 @@ namespace MediQueue.Appointment.Api.Controllers;
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class DoctorDiscoveryController(IDoctorDiscoveryService service) : ControllerBase
 {
-    [HttpGet]
+    // Chức năng: Tra cứu bác sĩ công khai.
+    [HttpGet, AllowAnonymous]
     public async Task<IActionResult> Index([FromQuery] DoctorDiscoveryQuery query, CancellationToken ct) =>
         Result(await service.SearchAsync(query, ct));
 
-    [HttpGet("{id:guid}/slots")]
+    // Chức năng: Lấy các khung giờ còn chỗ của bác sĩ.
+    [HttpGet("{id:guid}/slots"), AllowAnonymous]
     public async Task<IActionResult> Slots(Guid id, [FromQuery] AvailableSlotsQuery query, CancellationToken ct) =>
         Result(await service.SlotsAsync(id, query, ct));
 

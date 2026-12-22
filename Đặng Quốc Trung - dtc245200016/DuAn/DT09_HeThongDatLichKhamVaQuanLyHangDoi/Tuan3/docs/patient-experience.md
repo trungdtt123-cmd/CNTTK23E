@@ -1,5 +1,11 @@
 # Trải nghiệm Patient — Prompt 04.12
 
+## Bổ sung Prompt 04.13.1: Dashboard nhiều lịch
+
+Dashboard dùng `timeline=attention` có phân trang 10 lịch/trang, tổng lấy từ `AppointmentPage.TotalCount`, vùng cuộn cao tối đa 430px và nút Xem tất cả dẫn thẳng đến Lịch khám của tôi. Ưu tiên Serving, Waiting đã check-in, rồi lịch chưa đến hạn theo giờ hẹn và AppointmentId. Mỗi thẻ dùng chính AppointmentId/QueueNumber của nó. Lịch PendingNumber hiện “Đang cấp số thứ tự”, không dùng số giả. Một kết nối SignalR đăng ký tối đa 10 AppointmentId đang hiển thị; từng subscription được Notification Service xác thực quyền sở hữu. Event chỉ làm mới thẻ tương ứng qua snapshot MVC/API. Khi đổi trang, kết nối và request cũ được đóng. Lịch chưa check-in quá giờ kết thúc slot vẫn ở danh sách Lịch khám của tôi; lịch đã check-in Waiting hoặc Serving vẫn thuộc danh sách cần theo dõi.
+
+Kiểm tra thủ công: tạo hai lịch hợp lệ trên môi trường thử nghiệm được phép, mở Dashboard, đối chiếu từng bác sĩ/số/đường dẫn chi tiết; mở danh sách dài để thử cuộn và trang 2; hủy một lịch rồi xác nhận badge và thẻ cập nhật, lịch vẫn còn trong lịch sử. Browser QA với tài khoản thực chưa được xác minh ở lượt này.
+
 Patient dùng một phiên đăng nhập MVC. Web giữ JWT ở phía server; các trang chỉ nhận dữ liệu từ Appointment/Queue Query API đã kiểm tra quyền. Không có dữ liệu lịch mẫu hoặc chỉ số tính từ một trang phân trang.
 
 ## Luồng sử dụng
